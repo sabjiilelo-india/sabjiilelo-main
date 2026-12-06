@@ -168,6 +168,8 @@ export function toAddress(a: Prisma.AddressGetPayload<object>, serviceable: bool
     pincode: a.pincode,
     areaId: a.areaId,
     isDefault: a.isDefault,
+    lat: a.lat,
+    lng: a.lng,
     serviceable,
   };
 }

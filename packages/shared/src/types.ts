@@ -215,6 +215,9 @@ export interface Address {
   pincode: string;
   areaId: string | null;
   isDefault: boolean;
+  /** The pin the customer dropped on the map, if any. */
+  lat: number | null;
+  lng: number | null;
   serviceable: boolean;
 }
 

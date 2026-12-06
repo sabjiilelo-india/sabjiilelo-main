@@ -6,6 +6,8 @@ import {
   deleteAccountSchema,
   otpRequestSchema,
   otpVerifySchema,
+  phoneChangeRequestSchema,
+  phoneChangeVerifySchema,
   pushTokenSchema,
   refreshSchema,
   updateMeSchema,
@@ -14,7 +16,7 @@ import {
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { body } from '../lib/http';
-import { AppError, forbidden, unauthorized } from '../lib/errors';
+import { AppError, badRequest, conflict, forbidden, unauthorized } from '../lib/errors';
 import { createSession, REFRESH_TTL_MS, sha256, signAccess } from '../lib/tokens';
 import { toAuthUser, userWithArea } from '../lib/serializers';
 import { requestOtp, verifyOtp } from '../services/otp';
@@ -116,6 +118,40 @@ authRouter.patch('/me', authenticate, async (req, res) => {
   const data = body(req, updateMeSchema);
   const user = await prisma.user.update({ where: { id: me(req).sub }, data, include: userWithArea });
   res.json(toAuthUser(user));
+});
+
+/**
+ * Change the login mobile number (customers). The OTP is sent to the NEW number; once it is verified the
+ * same account (orders, addresses, coins) simply gets the new number.
+ */
+async function assertCanTakePhone(userId: string, phone: string) {
+  const current = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true, role: true, status: true } });
+  if (!current || current.status === 'BLOCKED') throw unauthorized();
+  if (current.role !== 'CUSTOMER') throw forbidden('Staff numbers are changed by your admin');
+  if (current.phone === phone) throw badRequest('This is already your registered number');
+  const taken = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
+  if (taken) throw conflict('This number is already registered with another account');
+}
+
+authRouter.post('/phone/change/request', authenticate, async (req, res) => {
+  const { phone } = body(req, phoneChangeRequestSchema);
+  await assertCanTakePhone(me(req).sub, phone);
+  res.json(await requestOtp(phone));
+});
+
+authRouter.post('/phone/change/verify', authenticate, async (req, res) => {
+  const { phone, code } = body(req, phoneChangeVerifySchema);
+  const userId = me(req).sub;
+  await assertCanTakePhone(userId, phone);
+  await verifyOtp(phone, code);
+  try {
+    const user = await prisma.user.update({ where: { id: userId }, data: { phone }, include: userWithArea });
+    res.json(toAuthUser(user));
+  } catch (e) {
+    // Someone registered this number between the check and the update.
+    if ((e as { code?: string }).code === 'P2002') throw conflict('This number is already registered with another account');
+    throw e;
+  }
 });
 
 /**

@@ -74,7 +74,8 @@ export default function Location() {
         </T>
       </View>
 
-      <Button title={locating ? 'Finding you…' : 'Use my current location'} icon="locate" size="lg" loading={locating} onPress={useCurrent} />
+      <Button title="Pin exact location on map" icon="map" size="lg" onPress={() => router.push({ pathname: '/map-pick', params: { target: 'area', ...(first ? { first } : {}) } })} />
+      <Button title={locating ? 'Finding you…' : 'Use my current location'} icon="locate" variant="outline" size="lg" loading={locating} onPress={useCurrent} style={{ marginTop: 10 }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 18 }}>
         <View style={{ flex: 1 }}>

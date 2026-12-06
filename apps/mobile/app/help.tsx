@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { LayoutAnimation, Linking, Pressable, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FAQ_SECTIONS, SUPPORT } from '@sabjiilelo/shared';
+import { SUPPORT, searchFaq } from '@sabjiilelo/shared';
 import { LinearGradientFallback } from '../components/Hero';
+import { emailSupport } from '../lib/contact';
 import { Row, Screen, T, colors, font } from '../components/ui';
 
 export default function Help() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const needle = q.trim().toLowerCase();
-  const sections = FAQ_SECTIONS.map((s) => ({ ...s, items: s.items.filter((f) => !needle || (f.q + f.a).toLowerCase().includes(needle)) })).filter((s) => s.items.length);
+  const sections = searchFaq(q);
 
   return (
     <Screen edges={[]}>
@@ -26,9 +27,9 @@ export default function Help() {
         {[
           { icon: 'call' as const, label: 'Call', color: colors.primary, bg: colors['light-green'], url: SUPPORT.phoneHref },
           { icon: 'logo-whatsapp' as const, label: 'WhatsApp', color: '#128c4a', bg: '#d7f5e3', url: `https://wa.me/${SUPPORT.whatsapp}` },
-          { icon: 'mail' as const, label: 'Email', color: '#c25a14', bg: '#ffe9d9', url: `mailto:${SUPPORT.email}` },
+          { icon: 'mail' as const, label: 'Email', color: '#c25a14', bg: '#ffe9d9', url: 'email' },
         ].map((c) => (
-          <Pressable key={c.label} onPress={() => Linking.openURL(c.url)} style={({ pressed }) => ({ flex: 1, alignItems: 'center', backgroundColor: pressed ? colors.cream : '#fff', borderRadius: 18, paddingVertical: 14, borderWidth: 1, borderColor: '#efe8d8' })}>
+          <Pressable key={c.label} onPress={() => (c.url === 'email' ? emailSupport() : Linking.openURL(c.url))} style={({ pressed }) => ({ flex: 1, alignItems: 'center', backgroundColor: pressed ? colors.cream : '#fff', borderRadius: 18, paddingVertical: 14, borderWidth: 1, borderColor: '#efe8d8' })}>
             <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={c.icon} size={21} color={c.color} />
             </View>
@@ -36,6 +37,11 @@ export default function Help() {
           </Pressable>
         ))}
       </Row>
+      <Pressable onPress={() => emailSupport()} hitSlop={8} style={{ alignSelf: 'center', marginTop: 10 }}>
+        <T v="small" style={{ color: colors.primary, textDecorationLine: 'underline' }}>
+          {SUPPORT.email}
+        </T>
+      </Pressable>
 
       {sections.map((s) => (
         <View key={s.title} style={{ marginTop: 20 }}>

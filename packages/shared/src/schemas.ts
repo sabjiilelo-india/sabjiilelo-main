@@ -33,6 +33,12 @@ export const otpVerifySchema = z.object({
   code: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit OTP'),
   client: z.enum(['app', 'web']).default('web'),
 });
+/** Changing the login number: OTP goes to the NEW number, then the same number + code confirms it. */
+export const phoneChangeRequestSchema = z.object({ phone: phoneSchema });
+export const phoneChangeVerifySchema = z.object({
+  phone: phoneSchema,
+  code: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit OTP'),
+});
 export const adminLoginSchema = z.object({ username: z.string().trim().min(1), password: z.string().min(1) });
 export const refreshSchema = z.object({ refreshToken: z.string().optional() });
 export const updateMeSchema = z.object({

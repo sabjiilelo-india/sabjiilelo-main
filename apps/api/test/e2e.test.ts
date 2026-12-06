@@ -23,6 +23,7 @@ const phones = {
   vendor: `6${rnd(9)}`,
   customer: `6${rnd(9)}`,
 };
+const newPhone = `7${rnd(9)}`; // the customer's temporary new number in the change-mobile test
 const tokens: Record<string, string> = {};
 const ctx: Record<string, string> = {};
 
@@ -51,8 +52,8 @@ afterAll(async () => {
     await prisma.user.deleteMany({ where: { areaId: area.id } });
     await prisma.area.delete({ where: { id: area.id } });
   }
-  await prisma.user.deleteMany({ where: { phone: { in: Object.values(phones) } } });
-  await prisma.otpCode.deleteMany({ where: { phone: { in: Object.values(phones) } } });
+  await prisma.user.deleteMany({ where: { phone: { in: [...Object.values(phones), newPhone] } } });
+  await prisma.otpCode.deleteMany({ where: { phone: { in: [...Object.values(phones), newPhone] } } });
   await prisma.$disconnect();
 });
 
@@ -231,6 +232,47 @@ describe('Sabjii Le Lo end to end', () => {
       .send({ addressId: ctx.addressId, slotId: ctx.slotId, slotDate: ctx.slotDate, paymentMode: 'COD' })
       .expect(400);
     await request(app).delete('/api/me/cart').set(as('customer')).expect(200);
+  });
+
+  it('search understands Hinglish and suggests products as you type', async () => {
+    const find = async (q: string) => (await request(app).get(`/api/catalog/items?areaId=${ctx.areaId}&date=${ctx.slotDate}&q=${encodeURIComponent(q)}`).expect(200)).body.items.map((i: { name: string }) => i.name);
+    expect(await find('tamatar')).toContain('Test Tomato');
+    expect(await find('tamaatar')).toContain('Test Tomato'); // spelling variant
+    expect(await find('nariyal')).toContain('Test Coconut');
+    expect(await find('zzzz')).toEqual([]);
+
+    const suggest = async (q: string) => (await request(app).get(`/api/catalog/suggest?areaId=${ctx.areaId}&q=${encodeURIComponent(q)}`).expect(200)).body.suggestions;
+    const tom = await suggest('tom');
+    expect(tom.map((s: { name: string }) => s.name)).toContain('Test Tomato');
+    expect(tom[0]).toHaveProperty('id');
+    expect((await suggest('tama')).map((s: { name: string }) => s.name)).toContain('Test Tomato'); // Hinglish while typing
+    expect(await suggest('')).toEqual([]);
+    await request(app).get('/api/catalog/suggest?q=tom').expect(400); // areaId is required
+  });
+
+  it('customer changes the login mobile number with an OTP and keeps the account', async () => {
+    const before = await request(app).get('/api/auth/me').set(as('customer')).expect(200);
+
+    await request(app).post('/api/auth/phone/change/request').send({ phone: newPhone }).expect(401); // must be signed in
+    await request(app).post('/api/auth/phone/change/request').set(as('customer')).send({ phone: phones.customer }).expect(400); // same number
+    await request(app).post('/api/auth/phone/change/request').set(as('customer')).send({ phone: phones.manager }).expect(409); // taken
+    await request(app).post('/api/auth/phone/change/request').set(as('customer')).send({ phone: '12345' }).expect(400); // invalid
+
+    await request(app).post('/api/auth/phone/change/request').set(as('customer')).send({ phone: newPhone }).expect(200);
+    await request(app).post('/api/auth/phone/change/verify').set(as('customer')).send({ phone: newPhone, code: '0000' }).expect(400); // wrong OTP
+    const changed = await request(app).post('/api/auth/phone/change/verify').set(as('customer')).send({ phone: newPhone, code: '9999' }).expect(200);
+    expect(changed.body.phone).toBe(newPhone);
+    expect(changed.body.id).toBe(before.body.id); // same account
+
+    // Orders and addresses are still there, and the new number logs in to the same account.
+    const orders = await request(app).get('/api/me/orders').set(as('customer')).expect(200);
+    expect(JSON.stringify(orders.body)).toContain(ctx.codOrder);
+    const relogin = await otpLogin(newPhone, 'app');
+    expect(relogin.body.user.id).toBe(before.body.id);
+
+    // Put the original number back so later steps and cleanup are unaffected.
+    await request(app).post('/api/auth/phone/change/request').set(as('customer')).send({ phone: phones.customer }).expect(200);
+    await request(app).post('/api/auth/phone/change/verify').set(as('customer')).send({ phone: phones.customer, code: '9999' }).expect(200);
   });
 
   it('manager packs with a shortage and dispatches', async () => {

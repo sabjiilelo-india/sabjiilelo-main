@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Switch } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { GeoError, locateMe } from '../lib/geo';
 import { useShop } from '../lib/shop';
+import { takePickedLocation } from '../lib/pickedLocation';
 import { Button, Chip, Input, Row, Screen, T, colors } from '../components/ui';
 import { toast } from '../components/toast';
 
@@ -27,7 +28,18 @@ export default function AddressForm() {
     pincode: existing?.pincode ?? pincode ?? '',
     isDefault: existing?.isDefault ?? false,
   });
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(existing?.lat != null && existing?.lng != null ? { lat: existing.lat, lng: existing.lng } : null);
+
+  // Coming back from the map screen with a pin: fill the pin, pincode, city and (if still empty) the street.
+  useFocusEffect(
+    useCallback(() => {
+      const r = takePickedLocation();
+      if (!r) return;
+      setCoords({ lat: r.lat, lng: r.lng });
+      setF((s) => ({ ...s, pincode: r.pincode ?? s.pincode, city: r.city ?? s.city, line1: s.line1 || r.line1 || '' }));
+      toast.success('Pin saved', 'Add your house / flat number');
+    }, []),
+  );
   const [locating, setLocating] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
 
@@ -59,7 +71,19 @@ export default function AddressForm() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen edges={[]}>
+        <Button
+          title={coords ? 'Move pin on map' : 'Pin exact location on map'}
+          icon="map"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/map-pick', params: { target: 'address', ...(coords ? { lat: String(coords.lat), lng: String(coords.lng) } : {}) } })}
+          style={{ marginBottom: 10 }}
+        />
         <Button title={locating ? 'Finding you…' : 'Use my current location'} icon="locate" variant="secondary" loading={locating} onPress={fillFromGps} style={{ marginBottom: 16 }} />
+        {coords && (
+          <T v="tiny" style={{ marginBottom: 12 }}>
+            📍 Pin set ({coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}). The delivery partner will navigate to this exact spot.
+          </T>
+        )}
         <Row style={{ gap: 8, marginBottom: 14 }}>
           {['Home', 'Work', 'Other'].map((l) => (
             <Chip key={l} label={l} active={f.label === l} onPress={() => set('label')(l)} />

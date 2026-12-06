@@ -4,7 +4,7 @@ export const SUPPORT = {
   phone: '+91 90000 00000',
   phoneHref: 'tel:+919000000000',
   whatsapp: '919000000000',
-  email: 'support@sabjiilelo.in',
+  email: 'sabjiilelo@gmail.com',
   hours: 'Every day, 6 AM – 9 PM',
   companyName: 'Sabjii Le Lo',
   address: 'Napier Town, Jabalpur, Madhya Pradesh 482001',
@@ -15,6 +15,8 @@ export const APP_VERSION = '1.0.0';
 export interface Faq {
   q: string;
   a: string;
+  /** Extra phrases people search for, so related wording still finds this answer. */
+  keywords?: string[];
 }
 
 export const FAQ_SECTIONS: { title: string; icon: string; items: Faq[] }[] = [
@@ -31,6 +33,7 @@ export const FAQ_SECTIONS: { title: string; icon: string; items: Faq[] }[] = [
         a: 'Orders for the day are open until 10 PM. After that your order goes to the next morning.',
       },
       {
+        keywords: ['change in order', 'modify order', 'edit order', 'order modification', 'update order', 'cancel order', 'order cancellation', 'change items', 'add item', 'remove item', 'badlo', 'cancel'],
         q: 'Can I change or cancel my order?',
         a: 'Yes, for free. You can cancel from the order page any time until the delivery partner reaches you. We deliver open-box: when the partner arrives, open the box, check everything, and accept it or reject the whole order.',
       },
@@ -91,6 +94,55 @@ export const FAQ_SECTIONS: { title: string; icon: string; items: Faq[] }[] = [
     ],
   },
 ];
+
+/** Words that mean the same thing when someone searches the FAQs. Each group is matched as one. */
+const FAQ_SYNONYMS: string[][] = [
+  ['change', 'modify', 'modification', 'edit', 'update', 'alter', 'amend', 'badlo', 'badalna'],
+  ['cancel', 'cancellation', 'cancelled', 'canceled', 'stop', 'abort'],
+  ['refund', 'refunds', 'money back', 'return', 'returns', 'paisa', 'wapas'],
+  ['arrive', 'arrival', 'deliver', 'delivery', 'delivered', 'shipping', 'time', 'eta', 'late'],
+  ['pay', 'payment', 'payments', 'upi', 'card', 'cod', 'cash', 'netbanking'],
+  ['coupon', 'coupons', 'offer', 'offers', 'discount', 'promo', 'code'],
+  ['login', 'log in', 'sign in', 'signin', 'otp', 'password'],
+  ['delete', 'remove', 'deactivate', 'close'],
+  ['fresh', 'freshness', 'quality', 'rotten', 'stale', 'bad'],
+  ['weight', 'quantity', 'kg', 'gram', 'short'],
+  ['area', 'areas', 'city', 'pincode', 'location', 'serviceable'],
+];
+const FAQ_STOPWORDS = new Set(['in', 'the', 'a', 'an', 'my', 'of', 'to', 'for', 'i', 'can', 'do', 'how', 'is', 'on', 'and', 'or', 'it', 'me', 'we']);
+
+const faqWords = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const faqStem = (w: string) => w.replace(/(ations|ation|ions|ion|ing|ed|es|s)$/, '');
+
+function faqGroup(word: string): string[] {
+  const stem = faqStem(word);
+  const group = FAQ_SYNONYMS.find((g) => g.some((x) => x.split(' ').some((p) => p === word || faqStem(p) === stem)));
+  return group ? group.flatMap((x) => x.split(' ')) : [word];
+}
+
+/**
+ * Searches FAQ questions, answers and keywords. Every meaningful word of the query must be found
+ * (or one of its synonyms), so "Change in Order", "Modify Order" and "Order Modification" all find
+ * "Can I change or cancel my order?". Sections with no match are dropped; best matches come first.
+ */
+export function searchFaq(query: string, sections = FAQ_SECTIONS) {
+  const terms = faqWords(query).filter((w) => !FAQ_STOPWORDS.has(w));
+  if (!terms.length) return sections;
+  const groups = terms.map((t) => faqGroup(t).map((x) => faqStem(x)));
+  const score = (f: Faq) => {
+    const hay = faqWords(`${f.q} ${(f.keywords ?? []).join(' ')} ${f.a}`).map(faqStem);
+    const head = new Set(faqWords(`${f.q} ${(f.keywords ?? []).join(' ')}`).map(faqStem));
+    let s = 0;
+    for (const g of groups) {
+      if (!g.some((x) => hay.some((h) => h === x || (x.length >= 4 && h.startsWith(x))))) return 0;
+      s += g.some((x) => head.has(x)) ? 2 : 1;
+    }
+    return s;
+  };
+  return sections
+    .map((sec) => ({ ...sec, items: sec.items.map((f) => ({ f, s: score(f) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.f) }))
+    .filter((sec) => sec.items.length);
+}
 
 export interface LegalDoc {
   title: string;

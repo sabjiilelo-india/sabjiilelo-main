@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ChevronDown, Mail, MessageCircle, Phone, Search } from 'lucide-react';
 import clsx from 'clsx';
-import { FAQ_SECTIONS, SUPPORT, type LegalDoc } from '@sabjiilelo/shared';
+import { FAQ_SECTIONS, SUPPORT, searchFaq, type LegalDoc } from '@sabjiilelo/shared';
 
 /** FAQs + contact options. Shared by the customer account area and the staff portal. */
 export function HelpContent() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(FAQ_SECTIONS[0]!.items[0]!.q);
   const needle = q.trim().toLowerCase();
-  const sections = FAQ_SECTIONS.map((s) => ({ ...s, items: s.items.filter((f) => !needle || (f.q + f.a).toLowerCase().includes(needle)) })).filter((s) => s.items.length);
+  const sections = searchFaq(q);
 
   return (
     <div className="space-y-6">

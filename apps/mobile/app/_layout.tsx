@@ -67,6 +67,8 @@ export default function RootLayout() {
                 <Stack.Screen name="delivery/[id]" options={{ title: 'Delivery' }} />
                 <Stack.Screen name="vendor-po/[id]" options={{ title: 'Purchase order' }} />
                 <Stack.Screen name="profile" options={{ title: 'Edit profile' }} />
+                <Stack.Screen name="change-phone" options={{ title: 'Change mobile number' }} />
+                <Stack.Screen name="map-pick" options={{ title: 'Pin your delivery location' }} />
                 <Stack.Screen name="settings" options={{ title: 'Settings' }} />
                 <Stack.Screen name="help" options={{ title: 'Help & support' }} />
                 <Stack.Screen name="legal/[doc]" options={{ title: 'Terms & conditions' }} />

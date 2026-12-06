@@ -24,7 +24,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseR
 
   const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=en&lat=${lat}&lon=${lng}`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'SabjiiLeLo/1.0 (support@sabjiilelo.in)', Accept: 'application/json' },
+    headers: { 'User-Agent': 'SabjiiLeLo/1.0 (sabjiilelo@gmail.com)', Accept: 'application/json' },
     signal: AbortSignal.timeout(9000),
   });
   if (!res.ok) {

@@ -81,6 +81,8 @@ export function createEndpoints(http: Http) {
       adminLogin: (username: string, password: string) => http.post<AuthResponse>('/auth/admin/login', { username, password }),
       me: () => http.get<AuthUser>('/auth/me'),
       updateMe: (body: In<typeof S.updateMeSchema>) => http.patch<AuthUser>('/auth/me', body),
+      requestPhoneChange: (phone: string) => http.post<{ expiresInSec: number; devHint?: string }>('/auth/phone/change/request', { phone }),
+      verifyPhoneChange: (phone: string, code: string) => http.post<AuthUser>('/auth/phone/change/verify', { phone, code }),
       deleteAccount: () => http.request<{ ok: true }>('DELETE', '/auth/me', { body: { confirm: 'DELETE' } }),
       logout: (refreshToken?: string | null) => http.post<{ ok: true }>('/auth/logout', { refreshToken }),
       pushToken: (token: string | null) => http.post<{ ok: true }>('/auth/push-token', { token }),
@@ -92,6 +94,8 @@ export function createEndpoints(http: Http) {
       home: (areaId: string) => http.get<CatalogHome>('/catalog/home', { areaId }),
       items: (areaId: string, opts: { categoryId?: string; q?: string; date?: string } = {}) =>
         http.get<{ date: string; items: CatalogItem[] }>('/catalog/items', { areaId, ...opts }),
+      suggest: (areaId: string, q: string) =>
+        http.get<{ suggestions: { id: string; name: string; image: string | null }[] }>('/catalog/suggest', { areaId, q }),
       item: (id: string) => http.get<{ date: string; item: CatalogItem }>(`/catalog/items/${id}`),
       slots: (areaId: string) => http.get<SlotOption[]>('/catalog/slots', { areaId }),
     },

@@ -4,10 +4,12 @@ import { api } from '../lib/api';
 import { GeoError, locateMe } from '../lib/geo';
 import { useShop } from '../lib/shop';
 import { Button, Input, Modal } from './ui';
+import { MapPickerPanel } from './MapPickerPanel';
 import { toast } from './toast';
 
 export function LocationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { setLocation, pincode: current } = useShop();
+  const { setLocation, pincode: current, coords } = useShop();
+  const [picking, setPicking] = useState(false);
   const [pincode, setPincode] = useState(current ?? '');
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -52,12 +54,34 @@ export function LocationModal({ open, onClose }: { open: boolean; onClose: () =>
     }
   }
 
+  if (open && picking) {
+    return (
+      <Modal open={open} onClose={onClose} title="Pin your delivery location">
+        <MapPickerPanel
+          initial={coords}
+          requireServiceable
+          onCancel={() => setPicking(false)}
+          onConfirm={(r) => {
+            if (!r.area || !r.pincode) return;
+            setLocation(r.area, r.pincode, { lat: r.lat, lng: r.lng });
+            toast.success(`Delivering to ${r.area.name}`, `Pincode ${r.pincode}`);
+            setPicking(false);
+            onClose();
+          }}
+        />
+      </Modal>
+    );
+  }
+
   return (
     <Modal open={open} onClose={onClose} title="Where should we deliver?">
       <div className="flex flex-col items-center pb-2 text-center">
         <img src="/icons/house.webp" alt="" className="mb-3 h-20 w-20 object-contain" />
         <p className="mb-5 text-sm text-muted">Share your location or enter your pincode to see fresh produce and delivery slots near you.</p>
-        <Button size="lg" block icon={<LocateFixed size={18} />} loading={locating} onClick={useCurrent}>
+        <Button size="lg" block icon={<MapPin size={18} />} onClick={() => setPicking(true)}>
+          Pin exact location on map
+        </Button>
+        <Button size="lg" block variant="outline" className="mt-2" icon={<LocateFixed size={18} />} loading={locating} onClick={useCurrent}>
           {locating ? 'Finding you…' : 'Use my current location'}
         </Button>
         <div className="my-4 flex w-full items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-muted">

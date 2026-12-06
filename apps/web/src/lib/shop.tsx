@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
 import type { AreaRef, Cart } from '@sabjiilelo/shared';
@@ -10,14 +10,21 @@ import { toast } from '../components/toast';
 interface ShopState {
   area: AreaRef | null;
   pincode: string | null;
-  setLocation: (area: AreaRef, pincode: string) => void;
+  /** Exact pin the shopper dropped on the map, when they used it. */
+  coords: Coords | null;
+  setLocation: (area: AreaRef, pincode: string, coords?: Coords | null) => void;
   clearLocation: () => void;
 }
 
 const KEY = 'sl_location';
+
+export interface Coords {
+  lat: number;
+  lng: number;
+}
 const Ctx = createContext<ShopState | null>(null);
 
-function readSaved(): { area: AreaRef; pincode: string } | null {
+function readSaved(): { area: AreaRef; pincode: string; coords?: Coords | null } | null {
   try {
     const raw = localStorage.getItem(KEY);
     return raw ? JSON.parse(raw) : null;
@@ -30,13 +37,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const saved = readSaved();
   const [area, setArea] = useState<AreaRef | null>(saved?.area ?? null);
   const [pincode, setPincode] = useState<string | null>(saved?.pincode ?? null);
+  const [coords, setCoords] = useState<Coords | null>(saved?.coords ?? null);
   const { user } = useAuth();
 
-  const setLocation = useCallback((a: AreaRef, pin: string) => {
+  const setLocation = useCallback((a: AreaRef, pin: string, c: Coords | null = null) => {
     setArea(a);
     setPincode(pin);
+    setCoords(c);
     try {
-      localStorage.setItem(KEY, JSON.stringify({ area: a, pincode: pin }));
+      localStorage.setItem(KEY, JSON.stringify({ area: a, pincode: pin, coords: c }));
     } catch {
       /* private mode */
     }
@@ -45,12 +54,23 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const clearLocation = useCallback(() => {
     setArea(null);
     setPincode(null);
+    setCoords(null);
     try {
       localStorage.removeItem(KEY);
     } catch {
       /* ignore */
     }
   }, []);
+
+  // On sign-out, forget the delivery area so a previous user's location never shows to the next visitor.
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (user) wasSignedIn.current = true;
+    else if (wasSignedIn.current) {
+      wasSignedIn.current = false;
+      clearLocation();
+    }
+  }, [user, clearLocation]);
 
   // The saved area can be stale (the database moved, an area was re-created). Re-check it once on load:
   // follow the pincode to the current area, or forget it if we no longer deliver there.
@@ -61,7 +81,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       .serviceability(saved.pincode)
       .then((r) => {
         if (!r.serviceable || !r.area) clearLocation();
-        else if (r.area.id !== saved.area?.id) setLocation(r.area, saved.pincode);
+        else if (r.area.id !== saved.area?.id) setLocation(r.area, saved.pincode, saved.coords ?? null);
       })
       .catch(() => undefined); // offline: keep what we have
   }, [setLocation, clearLocation]);
@@ -78,7 +98,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     if (def) api.catalog.serviceability(def.pincode).then((r) => r.area && setLocation(r.area, def.pincode));
   }, [addresses.data, area, setLocation]);
 
-  const value = useMemo(() => ({ area, pincode, setLocation, clearLocation }), [area, pincode, setLocation, clearLocation]);
+  const value = useMemo(() => ({ area, pincode, coords, setLocation, clearLocation }), [area, pincode, coords, setLocation, clearLocation]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

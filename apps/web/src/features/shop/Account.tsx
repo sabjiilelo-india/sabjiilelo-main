@@ -158,6 +158,97 @@ export function AccountPage() {
   return <AccountShell />;
 }
 
+/** Change the login number: OTP goes to the new number; the account, orders and addresses stay as they are. */
+function ChangePhone() {
+  const { user, setUser } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [hint, setHint] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reset = () => {
+    setOpen(false);
+    setStep('phone');
+    setPhone('');
+    setCode('');
+    setHint(null);
+    setError(null);
+  };
+  const send = useMutation({
+    mutationFn: () => api.auth.requestPhoneChange(phone),
+    onSuccess: (r) => {
+      setError(null);
+      setHint(r.devHint ? `Testing mode: OTP is ${r.devHint}` : null);
+      setStep('otp');
+    },
+    onError: (e) => setError((e as Error).message),
+  });
+  const verify = useMutation({
+    mutationFn: () => api.auth.verifyPhoneChange(phone, code),
+    onSuccess: (u) => {
+      setUser(u);
+      toast.success('Mobile number updated', `You will now log in with +91 ${u.phone}`);
+      reset();
+    },
+    onError: (e) => {
+      setError((e as Error).message);
+      setCode('');
+    },
+  });
+
+  if (!open) {
+    return (
+      <button type="button" className="text-sm font-semibold text-primary hover:underline" onClick={() => setOpen(true)}>
+        Change mobile number
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-2xl border border-line bg-cream/50 p-4">
+      {step === 'phone' ? (
+        <>
+          <Field label="New mobile number" hint="We will send an OTP to this number. Your orders and addresses stay with your account.">
+            <div className="flex gap-2">
+              <span className="flex h-11 items-center rounded-xl bg-beige px-3 text-sm font-medium">+91</span>
+              <Input inputMode="numeric" maxLength={10} placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} />
+            </div>
+          </Field>
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <div className="flex gap-2">
+            <Button loading={send.isPending} disabled={!/^[6-9]\d{9}$/.test(phone) || phone === user?.phone} onClick={() => send.mutate()}>
+              Send OTP
+            </Button>
+            <Button variant="ghost" onClick={reset}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <Field label={`Enter the OTP sent to +91 ${phone}`}>
+            <Input inputMode="numeric" maxLength={4} autoFocus placeholder="4-digit OTP" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+          </Field>
+          {hint && <p className="rounded-lg bg-light-green px-3 py-2 text-sm text-primary">{hint}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button loading={verify.isPending} disabled={code.length !== 4} onClick={() => verify.mutate()}>
+              Verify & update
+            </Button>
+            <Button variant="ghost" loading={send.isPending} onClick={() => send.mutate()}>
+              Resend OTP
+            </Button>
+            <Button variant="ghost" onClick={() => setStep('phone')}>
+              Use a different number
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ProfilePage() {
   const { user, setUser } = useAuth();
   const [name, setName] = useState(user?.name ?? '');
@@ -184,9 +275,10 @@ export function ProfilePage() {
         <Field label="Email (optional)" hint="For invoices and important updates">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         </Field>
-        <Field label="Mobile number" hint="Your login number. To change it, contact support.">
+        <Field label="Mobile number" hint={user?.role === 'CUSTOMER' ? 'Your login number.' : 'Your login number. To change it, contact your admin.'}>
           <Input value={`+91 ${user?.phone ?? ''}`} disabled />
         </Field>
+        {user?.role === 'CUSTOMER' && <ChangePhone />}
         <div className="flex gap-2 pt-2">
           <Button loading={save.isPending} disabled={!dirty || !name.trim()} onClick={() => save.mutate()}>
             Save changes

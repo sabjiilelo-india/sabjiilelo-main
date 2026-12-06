@@ -11,6 +11,7 @@ import { api } from '../lib/api';
 import { LocationModal } from '../components/LocationModal';
 import { Brand } from '../components/Brand';
 import { CoinChip } from '../components/CoinChip';
+import { SearchBox } from '../components/SearchBox';
 
 export function ShopLayout() {
   const { user, status } = useAuth();
@@ -57,10 +58,14 @@ export function ShopLayout() {
               </span>
             </span>
           </button>
-          <form className="relative mx-auto hidden max-w-xl flex-1 md:block" onSubmit={search}>
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
-            <input className="input h-11 rounded-2xl border-transparent bg-white pl-11 shadow-sm" placeholder='Search "tomato", "apple", "palak"…' value={q} onChange={(e) => setQ(e.target.value)} />
-          </form>
+          <SearchBox
+            q={q}
+            setQ={setQ}
+            onSubmit={search}
+            className="mx-auto hidden max-w-xl flex-1 md:block"
+            iconClass="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+            inputClass="input h-11 rounded-2xl border-transparent bg-white pl-11 shadow-sm"
+          />
           <div className="ml-auto flex items-center gap-1 md:ml-0">
             {isCustomer && <CoinChip />}
             {isCustomer && (
@@ -98,10 +103,15 @@ export function ShopLayout() {
             </Link>
           </div>
         </div>
-        <form className="relative px-4 pb-3 md:hidden" onSubmit={search}>
-          <Search size={18} className="absolute left-8 top-[22px] -translate-y-1/2 text-muted" />
-          <input className="input h-11 rounded-2xl border-transparent bg-white pl-11 shadow-sm" placeholder="Search fresh vegetables & fruits" value={q} onChange={(e) => setQ(e.target.value)} />
-        </form>
+        <div className="px-4 pb-3 md:hidden">
+          <SearchBox
+            q={q}
+            setQ={setQ}
+            onSubmit={search}
+            iconClass="absolute left-4 top-[22px] -translate-y-1/2 text-muted"
+            inputClass="input h-11 rounded-2xl border-transparent bg-white pl-11 shadow-sm"
+          />
+        </div>
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5">
@@ -135,7 +145,7 @@ export function ShopLayout() {
             <ul className="space-y-2 text-muted">
               <li className="flex items-center gap-2"><Phone size={14} /> <a href={SUPPORT.phoneHref} className="hover:text-primary">{SUPPORT.phone}</a></li>
               <li className="flex items-center gap-2"><MessageCircle size={14} /> <a href={`https://wa.me/${SUPPORT.whatsapp}`} target="_blank" rel="noreferrer" className="hover:text-primary">WhatsApp us</a></li>
-              <li className="flex items-center gap-2"><Mail size={14} /> <a href={`mailto:${SUPPORT.email}`} className="hover:text-primary">{SUPPORT.email}</a></li>
+              <li className="flex items-center gap-2"><Mail size={14} /> <a href={`mailto:${SUPPORT.email}?subject=${encodeURIComponent('Sabjii Le Lo – Support')}`} className="hover:text-primary">{SUPPORT.email}</a></li>
             </ul>
           </div>
         </div>

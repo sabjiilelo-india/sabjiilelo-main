@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LocateFixed } from 'lucide-react';
+import { LocateFixed, MapPin } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
 import type { Address } from '@sabjiilelo/shared';
@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth';
 import { GeoError, locateMe } from '../../lib/geo';
 import { Button, Field, Input, Modal, Toggle } from '../../components/ui';
 import { toast } from '../../components/toast';
+import { MapPickerPanel } from '../../components/MapPickerPanel';
 
 export function AddressForm({ open, onClose, address, onSaved }: { open: boolean; onClose: () => void; address?: Address | null; onSaved?: (a: Address) => void }) {
   const { user } = useAuth();
@@ -22,8 +23,9 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
     pincode: address?.pincode ?? '',
     isDefault: address?.isDefault ?? false,
   });
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(address?.lat != null && address?.lng != null ? { lat: address.lat, lng: address.lng } : null);
   const [locating, setLocating] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   // Fill pincode, city and (if still empty) the street from where the customer is.
   async function fillFromGps() {
@@ -53,6 +55,24 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
     onError: (e) => toast.error((e as Error).message),
   });
 
+  if (open && picking) {
+    return (
+      <Modal open={open} onClose={onClose} title="Pin your delivery location">
+        <MapPickerPanel
+          initial={coords}
+          confirmLabel="Use this location"
+          onCancel={() => setPicking(false)}
+          onConfirm={(r) => {
+            setCoords({ lat: r.lat, lng: r.lng });
+            setForm((f) => ({ ...f, pincode: r.pincode ?? f.pincode, city: r.city ?? f.city, line1: f.line1 || r.line1 || '' }));
+            toast.success('Pin saved', 'Add your house / flat number to finish.');
+            setPicking(false);
+          }}
+        />
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open={open}
@@ -70,6 +90,10 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <Button className="sm:col-span-2" variant="secondary" icon={<MapPin size={16} />} onClick={() => setPicking(true)}>
+          {coords ? 'Move pin on map' : 'Pin exact location on map'}
+        </Button>
+        {coords && <p className="text-xs text-muted sm:col-span-2">📍 Pin set ({coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}). The delivery partner will navigate to this exact spot.</p>}
         <Button className="sm:col-span-2" variant="secondary" icon={<LocateFixed size={16} />} loading={locating} onClick={fillFromGps}>
           {locating ? 'Finding you…' : 'Use my current location'}
         </Button>

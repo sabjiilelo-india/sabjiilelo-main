@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { Prisma } from '@prisma/client';
-import { pincodeSchema, ymdSchema, type CatalogHome, type CatalogItem, type LocateResult } from '@sabjiilelo/shared';
+import { expandSearch, pincodeSchema, ymdSchema, type CatalogHome, type CatalogItem, type LocateResult } from '@sabjiilelo/shared';
 import { prisma } from '../lib/prisma';
 import { param, parse, q } from '../lib/http';
 import { AppError, badRequest, notFound } from '../lib/errors';
@@ -106,7 +106,9 @@ catalogRouter.get('/home', async (req, res) => {
 catalogRouter.get('/items', async (req, res) => {
   const area = await activeArea(q(req, 'areaId'));
   const date = q(req, 'date') ? parse(ymdSchema, q(req, 'date')) : (await catalogDate(area.id)).date;
-  const search = q(req, 'q');
+  const search = q(req, 'q')?.trim();
+  // "aloo" also finds Potato, "pyaz" finds Onion, etc. Descriptions are only searched for what was typed.
+  const terms = search ? expandSearch(search) : [];
   const items = await prisma.item.findMany({
     relationLoadStrategy: 'join',
     where: {
@@ -114,7 +116,9 @@ catalogRouter.get('/items', async (req, res) => {
       isActive: true,
       category: { isActive: true },
       ...(q(req, 'categoryId') ? { categoryId: q(req, 'categoryId') } : {}),
-      ...(search ? { OR: [{ name: { contains: search, mode: 'insensitive' } }, { description: { contains: search, mode: 'insensitive' } }] } : {}),
+      ...(search
+        ? { OR: [...terms.map((t) => ({ name: { contains: t, mode: 'insensitive' as const } })), { description: { contains: search, mode: 'insensitive' as const } }] }
+        : {}),
     },
     include: itemInclude,
     orderBy: { name: 'asc' },
@@ -123,6 +127,38 @@ catalogRouter.get('/items', async (req, res) => {
   // In-stock items first, sold out at the bottom.
   list.sort((a, b) => Number(b.remainingQty > 0) - Number(a.remainingQty > 0));
   res.json({ date, items: list });
+});
+
+/** Type-ahead: up to 8 product names matching what has been typed so far (English or Hinglish). */
+catalogRouter.get('/suggest', async (req, res) => {
+  const area = await activeArea(q(req, 'areaId'));
+  const search = q(req, 'q')?.trim() ?? '';
+  if (search.length < 1) return res.json({ suggestions: [] });
+  const terms = expandSearch(search);
+  const items = await prisma.item.findMany({
+    where: {
+      areaId: area.id,
+      isActive: true,
+      category: { isActive: true },
+      OR: terms.map((t) => ({ name: { contains: t, mode: 'insensitive' as const } })),
+    },
+    select: { id: true, name: true, images: true },
+    orderBy: { name: 'asc' },
+    take: 40,
+  });
+  const lower = terms.map((t) => t.toLowerCase());
+  // Names that start with (or have a word starting with) what was typed come first.
+  const rank = (name: string) => {
+    const n = name.toLowerCase();
+    if (lower.some((t) => n.startsWith(t))) return 0;
+    if (lower.some((t) => n.split(/[^a-z0-9]+/).some((w) => w.startsWith(t)))) return 1;
+    return 2;
+  };
+  const suggestions = items
+    .sort((a, b) => rank(a.name) - rank(b.name))
+    .slice(0, 8)
+    .map((i) => ({ id: i.id, name: i.name, image: i.images[0] ?? null }));
+  res.json({ suggestions });
 });
 
 catalogRouter.get('/items/:id', async (req, res) => {

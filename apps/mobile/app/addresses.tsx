@@ -4,13 +4,23 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { confirm } from '../components/confirm';
 import { Badge, Button, Card, Empty, Loader, Row, Screen, T, colors, font } from '../components/ui';
 
 export default function Addresses() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: qk.addresses, queryFn: api.me.addresses });
+  const { user } = useAuth();
+  const q = useQuery({ queryKey: qk.addresses, queryFn: api.me.addresses, enabled: !!user });
   const del = useMutation({ mutationFn: (id: string) => api.me.deleteAddress(id), onSuccess: () => qc.invalidateQueries({ queryKey: qk.addresses }) });
+  if (!user) {
+    return (
+      <Screen edges={[]}>
+        <Empty image={require('../assets/house.webp')} title="Please Login to View or Manage Your Delivery Address." />
+        <Button title="Login" style={{ marginTop: 16 }} onPress={() => router.push('/login')} />
+      </Screen>
+    );
+  }
   if (q.isLoading) return <Loader />;
   return (
     <Screen edges={[]}>
