@@ -118,9 +118,9 @@ export function ShopLayout() {
         <Outlet />
       </main>
 
-      <footer className="no-print mt-12 hidden border-t border-line bg-white md:block">
-        <div className="mx-auto grid max-w-7xl grid-cols-4 gap-8 px-4 py-10 text-sm">
-          <div className="col-span-1">
+      <footer className="no-print mt-12 border-t border-line bg-white">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-10 text-sm md:grid-cols-4">
+          <div className="col-span-2 md:col-span-1">
             <Brand />
             <p className="mt-3 text-muted">Vegetables & fruits bought fresh from the mandi every morning and delivered 7 AM – 11 PM, open-box.</p>
           </div>

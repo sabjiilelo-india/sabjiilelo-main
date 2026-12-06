@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
-import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
@@ -14,6 +14,12 @@ export default function Browse() {
   const { width } = useWindowDimensions();
   const { area } = useShop();
   const [q, setQ] = useState('');
+  // Opened from the home search box: put the cursor in the field right away so suggestions appear as you type.
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const inputRef = useRef<TextInputInstance>(null);
+  useEffect(() => {
+    if (focus) setTimeout(() => inputRef.current?.focus(), 150);
+  }, [focus]);
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const home = useQuery({ queryKey: qk.catalogHome(area?.id ?? ''), queryFn: () => api.catalog.home(area!.id), enabled: !!area });
   const params = { q: q.trim() || undefined, categoryId };
@@ -41,6 +47,7 @@ export default function Browse() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 16, height: 46, borderWidth: 1, borderColor: colors.line }}>
           <Ionicons name="search" size={18} color={colors.muted} />
           <TextInput
+            ref={inputRef}
             value={q}
             onChangeText={setQ}
             placeholder="Search vegetables & fruits"

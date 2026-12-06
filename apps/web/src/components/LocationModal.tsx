@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { LocateFixed, MapPin } from 'lucide-react';
+import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { GeoError, locateMe } from '../lib/geo';
 import { useShop } from '../lib/shop';
@@ -8,6 +10,8 @@ import { MapPickerPanel } from './MapPickerPanel';
 import { toast } from './toast';
 
 export function LocationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { user } = useAuth();
+  const loc = useLocation();
   const { setLocation, pincode: current, coords } = useShop();
   const [picking, setPicking] = useState(false);
   const [pincode, setPincode] = useState(current ?? '');
@@ -103,6 +107,11 @@ export function LocationModal({ open, onClose }: { open: boolean; onClose: () =>
           </Button>
         </form>
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+        {!user && (
+          <p className="mt-4 rounded-xl bg-cream px-3 py-2 text-xs text-muted">
+            Please <Link to={`/login?next=${encodeURIComponent(loc.pathname)}`} onClick={onClose} className="font-semibold text-primary hover:underline">Login</Link> to View or Manage Your Delivery Address.
+          </p>
+        )}
         <p className="mt-4 text-xs text-muted">Now delivering in Jabalpur and Satna</p>
       </div>
     </Modal>
