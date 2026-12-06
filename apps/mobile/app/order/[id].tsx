@@ -47,8 +47,10 @@ export default function OrderScreen() {
   const cancel = useMutation({ mutationFn: (reason: string) => api.me.cancel(id, reason), onSuccess: (o) => (set(o), toast('Order cancelled')), onError: (e) => toast((e as Error).message) });
   const reorder = useMutation({
     mutationFn: () => api.me.reorder(id),
-    onSuccess: () => {
+    onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['me', 'cart'] });
+      if (r.added === 0) toast('None of these items are available right now');
+      else toast(r.skipped > 0 ? `${r.added} added. ${r.skipped} no longer available and left out.` : `${r.added} item${r.added === 1 ? '' : 's'} added to cart`);
       router.navigate('/(customer)/cart');
     },
   });

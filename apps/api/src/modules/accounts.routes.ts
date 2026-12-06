@@ -126,7 +126,7 @@ accountsRouter.post('/vendors/:vendorId/payments', async (req, res) => {
     include: { po: { select: { poNo: true } } },
   });
   await audit({ actorId: me(req).sub, areaId: v.areaId, action: 'vendor.payment', entity: 'VendorLedger', entityId: entry.id, data: input });
-  await notify([v.userId], { title: 'Payment sent', body: `₹${(input.amountPaise / 100).toFixed(2)} paid${input.reference ? ` (ref ${input.reference})` : ''}.` });
+  await notify([v.userId], { title: 'Payment sent', body: `₹${(input.amountPaise / 100).toFixed(2)} paid${input.reference ? ` (ref ${input.reference})` : ''}.`, data: { screen: 'ledger' } });
   res.status(201).json(toLedger(entry));
 });
 

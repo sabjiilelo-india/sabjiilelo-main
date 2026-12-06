@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import type { Role } from '@sabjiilelo/shared';
+import { can, type Permission, type Role } from '@sabjiilelo/shared';
 import { homeFor, useAuth } from './lib/auth';
 import { PageLoader } from './components/ui';
 import { ShopLayout } from './layouts/ShopLayout';
@@ -30,6 +30,14 @@ function RequireRole({ roles, children, loginPath = '/login' }: { roles: Role[];
   if (!roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
   return <>{children}</>;
 }
+
+/** Blocks a dashboard page the signed-in staff role has no permission for (the API would 403 anyway). */
+function RequirePerm({ perm, children }: { perm: Permission; children: ReactNode }) {
+  const { user } = useAuth();
+  if (!can(user?.role, perm)) return <Navigate to={homeFor(user!.role)} replace />;
+  return <>{children}</>;
+}
+const P = (perm: Permission, el: ReactNode) => <RequirePerm perm={perm}>{el}</RequirePerm>;
 
 /** Staff landing: admins and managers get the dashboard, others their main screen. */
 function DashboardIndex() {
@@ -72,38 +80,38 @@ export function App() {
           }
         >
           <Route index element={<DashboardIndex />} />
-          <Route path="orders" element={<Ops page="orders" />} />
-          <Route path="orders/:id" element={<Ops page="order" />} />
-          <Route path="picklist" element={<Ops page="picklist" />} />
-          <Route path="dispatch" element={<Ops page="dispatch" />} />
-          <Route path="pos" element={<Ops page="pos" />} />
-          <Route path="stock" element={<Admin page="stock" />} />
-          <Route path="prices" element={<Admin page="prices" />} />
-          <Route path="catalog" element={<Admin page="catalog" />} />
-          <Route path="catalog/new" element={<Admin page="item" />} />
-          <Route path="catalog/:id" element={<Admin page="item" />} />
-          <Route path="categories" element={<Admin page="categories" />} />
-          <Route path="slots" element={<Admin page="slots" />} />
-          <Route path="coupons" element={<Admin page="coupons" />} />
-          <Route path="banners" element={<Admin page="banners" />} />
-          <Route path="staff" element={<Admin page="staff" />} />
-          <Route path="settings" element={<Admin page="settings" />} />
-          <Route path="feedback" element={<Admin page="feedback" />} />
-          <Route path="hr" element={<Admin page="hr" />} />
-          <Route path="supply/demand" element={<Supply page="demand" />} />
-          <Route path="supply/pos" element={<Supply page="pos" />} />
-          <Route path="supply/pos/:id" element={<Supply page="po" />} />
-          <Route path="accounts/cod" element={<Accounts page="cod" />} />
-          <Route path="accounts/vendors" element={<Accounts page="vendors" />} />
-          <Route path="accounts/refunds" element={<Accounts page="refunds" />} />
-          <Route path="accounts/issues" element={<Accounts page="issues" />} />
-          <Route path="reports" element={<Accounts page="reports" />} />
-          <Route path="deliveries" element={<Delivery page="list" />} />
-          <Route path="deliveries/:id" element={<Delivery page="order" />} />
-          <Route path="vendor/orders" element={<VendorPortal page="orders" />} />
-          <Route path="vendor/orders/:id" element={<VendorPortal page="order" />} />
-          <Route path="vendor/rates" element={<VendorPortal page="rates" />} />
-          <Route path="vendor/ledger" element={<VendorPortal page="ledger" />} />
+          <Route path="orders" element={P('viewOrders', <Ops page="orders" />)} />
+          <Route path="orders/:id" element={P('viewOrders', <Ops page="order" />)} />
+          <Route path="picklist" element={P('operateOrders', <Ops page="picklist" />)} />
+          <Route path="dispatch" element={P('operateOrders', <Ops page="dispatch" />)} />
+          <Route path="pos" element={P('pos', <Ops page="pos" />)} />
+          <Route path="stock" element={P('managePriceStock', <Admin page="stock" />)} />
+          <Route path="prices" element={P('managePriceStock', <Admin page="prices" />)} />
+          <Route path="catalog" element={P('manageCatalog', <Admin page="catalog" />)} />
+          <Route path="catalog/new" element={P('manageCatalog', <Admin page="item" />)} />
+          <Route path="catalog/:id" element={P('manageCatalog', <Admin page="item" />)} />
+          <Route path="categories" element={P('manageCatalog', <Admin page="categories" />)} />
+          <Route path="slots" element={P('manageSlots', <Admin page="slots" />)} />
+          <Route path="coupons" element={P('manageCoupons', <Admin page="coupons" />)} />
+          <Route path="banners" element={P('manageBanners', <Admin page="banners" />)} />
+          <Route path="staff" element={P('manageStaff', <Admin page="staff" />)} />
+          <Route path="settings" element={P('manageAreaSettings', <Admin page="settings" />)} />
+          <Route path="feedback" element={P('viewFeedback', <Admin page="feedback" />)} />
+          <Route path="hr" element={P('hr', <Admin page="hr" />)} />
+          <Route path="supply/demand" element={P('supply', <Supply page="demand" />)} />
+          <Route path="supply/pos" element={P('supply', <Supply page="pos" />)} />
+          <Route path="supply/pos/:id" element={P('supply', <Supply page="po" />)} />
+          <Route path="accounts/cod" element={P('accounts', <Accounts page="cod" />)} />
+          <Route path="accounts/vendors" element={P('accounts', <Accounts page="vendors" />)} />
+          <Route path="accounts/refunds" element={P('accounts', <Accounts page="refunds" />)} />
+          <Route path="accounts/issues" element={P('accounts', <Accounts page="issues" />)} />
+          <Route path="reports" element={P('reports', <Accounts page="reports" />)} />
+          <Route path="deliveries" element={P('deliver', <Delivery page="list" />)} />
+          <Route path="deliveries/:id" element={P('deliver', <Delivery page="order" />)} />
+          <Route path="vendor/orders" element={P('vendorPortal', <VendorPortal page="orders" />)} />
+          <Route path="vendor/orders/:id" element={P('vendorPortal', <VendorPortal page="order" />)} />
+          <Route path="vendor/rates" element={P('vendorPortal', <VendorPortal page="rates" />)} />
+          <Route path="vendor/ledger" element={P('vendorPortal', <VendorPortal page="ledger" />)} />
           <Route path="notifications" element={<Shop page="staff-notifications" />} />
           <Route path="profile" element={<StaffAccount page="profile" />} />
           <Route path="help" element={<StaffAccount page="help" />} />

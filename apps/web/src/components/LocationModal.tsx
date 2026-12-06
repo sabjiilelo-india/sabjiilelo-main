@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { LocateFixed, MapPin } from 'lucide-react';
+import { SERVICE_CITIES_TEXT } from '@sabjiilelo/shared';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { GeoError, locateMe } from '../lib/geo';
@@ -112,7 +113,7 @@ export function LocationModal({ open, onClose }: { open: boolean; onClose: () =>
             Please <Link to={`/login?next=${encodeURIComponent(loc.pathname)}`} onClick={onClose} className="font-semibold text-primary hover:underline">Login</Link> to View or Manage Your Delivery Address.
           </p>
         )}
-        <p className="mt-4 text-xs text-muted">Now delivering in Jabalpur and Satna</p>
+        <p className="mt-4 text-xs text-muted">Now delivering in {SERVICE_CITIES_TEXT}</p>
       </div>
     </Modal>
   );

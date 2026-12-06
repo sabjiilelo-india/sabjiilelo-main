@@ -12,6 +12,10 @@ export const SUPPORT = {
 
 export const APP_VERSION = '1.0.0';
 
+/** Cities we deliver in today. Shown on the location screens; change it here when a new area opens. */
+export const SERVICE_CITIES = ['Jabalpur', 'Satna'];
+export const SERVICE_CITIES_TEXT = SERVICE_CITIES.length > 1 ? `${SERVICE_CITIES.slice(0, -1).join(', ')} and ${SERVICE_CITIES.at(-1)}` : SERVICE_CITIES[0] ?? '';
+
 export interface Faq {
   q: string;
   a: string;

@@ -41,15 +41,18 @@ vendorRouter.put('/rates', async (req, res) => {
   const valid = await prisma.item.count({ where: { id: { in: rates.map((r) => r.itemId) }, areaId: v.areaId } });
   if (valid !== rates.length) throw badRequest('Unknown item in rate list');
   const d = ymdToDate(date);
-  await prisma.$transaction(
-    rates.map((r) =>
+  const cleared = rates.filter((r) => r.ratePaise === null).map((r) => r.itemId);
+  const quoted = rates.filter((r): r is { itemId: string; ratePaise: number } => r.ratePaise !== null);
+  await prisma.$transaction([
+    prisma.vendorRate.deleteMany({ where: { vendorId: v.id, date: d, itemId: { in: cleared } } }),
+    ...quoted.map((r) =>
       prisma.vendorRate.upsert({
         where: { vendorId_itemId_date: { vendorId: v.id, itemId: r.itemId, date: d } },
         update: { ratePaise: r.ratePaise },
         create: { vendorId: v.id, itemId: r.itemId, date: d, ratePaise: r.ratePaise },
       }),
     ),
-  );
+  ]);
   res.json({ ok: true, saved: rates.length });
 });
 
@@ -78,6 +81,15 @@ vendorRouter.post('/pos/:id/respond', async (req, res) => {
   if (!po || po.vendorId !== v.id) throw notFound('Purchase order');
   if (!['SENT', 'ADJUSTED', 'ACCEPTED'].includes(po.status)) throw badRequest('This purchase order can no longer be changed');
   const { action, note, items } = body(req, poRespondSchema);
+
+  if (action !== 'REJECT') {
+    // Validate what the vendor can supply: never more than the store asked for, and not nothing at all.
+    const sent = new Map(items.map((i) => [i.poItemId, i.acceptedQty]));
+    const final = po.items.map((it) => (action === 'ACCEPT' ? it.orderedQty : sent.get(it.id) ?? it.orderedQty));
+    const over = po.items.find((it, idx) => final[idx]! > it.orderedQty);
+    if (over) throw badRequest('You cannot supply more than the store asked for. Send a quantity up to the requested amount for every item.');
+    if (final.every((qty) => qty <= 0)) throw badRequest('Every quantity is zero. Use "Decline" if you cannot supply this order.');
+  }
 
   await prisma.$transaction(async (tx) => {
     if (action === 'REJECT') {

@@ -267,7 +267,8 @@ export const deliverSchema = z.object({
 // ---------- supply ----------
 export const vendorRatesSchema = z.object({
   date: ymdSchema,
-  rates: z.array(z.object({ itemId: id, ratePaise: z.number().int().positive() })).min(1),
+  /** ratePaise null clears a rate that was quoted earlier. */
+  rates: z.array(z.object({ itemId: id, ratePaise: z.number().int().positive().nullable() })).min(1),
 });
 export const poCreateSchema = z.object({
   vendorId: id,

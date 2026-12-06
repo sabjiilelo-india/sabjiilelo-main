@@ -202,6 +202,7 @@ export function createEndpoints(http: Http) {
       start: (id: string) => http.post<OrderDetail>(`/rider/orders/${id}/start`),
       arrived: (id: string) => http.post<OrderDetail>(`/rider/orders/${id}/arrived`),
       deliver: (id: string, body: In<typeof S.deliverSchema>) => http.post<OrderDetail>(`/rider/orders/${id}/deliver`, body),
+      cancel: (id: string, reason: string) => http.post<OrderDetail>(`/rider/orders/${id}/cancel`, { reason }),
       cash: (date?: string) => http.get<RiderCashSummary>('/rider/cash', { date }),
     },
 

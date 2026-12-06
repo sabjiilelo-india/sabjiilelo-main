@@ -194,15 +194,17 @@ customerRouter.post('/orders/:id/reorder', async (req, res) => {
   const variantIds = o.items.map((i) => i.variantId).filter((x): x is string => !!x);
   const active = await prisma.itemVariant.findMany({ where: { id: { in: variantIds }, isActive: true, item: { isActive: true } } });
   const ok = new Set(active.map((v) => v.id));
+  let added = 0;
   for (const it of o.items) {
     if (!it.variantId || !ok.has(it.variantId)) continue;
+    added += 1;
     await prisma.cartItem.upsert({
       where: { userId_variantId: { userId: u.sub, variantId: it.variantId } },
       update: { qty: it.qty },
       create: { userId: u.sub, variantId: it.variantId, qty: it.qty },
     });
   }
-  res.json({ added: ok.size, skipped: o.items.length - ok.size });
+  res.json({ added, skipped: o.items.length - added });
 });
 
 customerRouter.post('/orders/:id/rating', async (req, res) => {

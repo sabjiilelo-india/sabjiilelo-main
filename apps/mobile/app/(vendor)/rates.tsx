@@ -13,17 +13,24 @@ export default function Rates() {
   const date = addDays(today, day);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: qk.vendorRates(date), queryFn: () => api.vendor.rates(date) });
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  // Unsaved edits are kept per date, so switching Today/Tomorrow does not lose them.
+  const [allEdits, setAllEdits] = useState<Record<string, Record<string, string>>>({});
+  const edits = allEdits[date] ?? {};
+  const setEdit = (itemId: string, value: string) => setAllEdits((s) => ({ ...s, [date]: { ...(s[date] ?? {}), [itemId]: value } }));
+  const savedRate = (itemId: string) => q.data?.rates.find((r) => r.itemId === itemId)?.ratePaise ?? null;
   useEffect(() => {
-    setEdits({});
-  }, [q.dataUpdatedAt, date]);
+    // Fresh data from the server after a save: drop that day's edits.
+    setAllEdits((s) => ({ ...s, [date]: {} }));
+  }, [q.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     mutationFn: () =>
       api.vendor.saveRates({
         date,
-        rates: Object.entries(edits)
-          .filter(([, v]) => Number(v) > 0)
-          .map(([itemId, v]) => ({ itemId, ratePaise: Math.round(Number(v) * 100) })),
+        rates: Object.entries(edits).flatMap(([itemId, v]): { itemId: string; ratePaise: number | null }[] => {
+          if (Number(v) > 0) return [{ itemId, ratePaise: Math.round(Number(v) * 100) }];
+          // Emptied a rate that was already saved: clear it.
+          return v.trim() === '' && savedRate(itemId) != null ? [{ itemId, ratePaise: null }] : [];
+        }),
       }),
     onSuccess: (r) => {
       toast(`${r.saved} rates saved`);
@@ -55,7 +62,7 @@ export default function Rates() {
                 placeholder="—"
                 placeholderTextColor={colors.muted}
                 value={edits[r.itemId] ?? (r.ratePaise != null ? String(r.ratePaise / 100) : '')}
-                onChangeText={(t) => setEdits((s) => ({ ...s, [r.itemId]: t }))}
+                onChangeText={(t) => setEdit(r.itemId, t)}
                 style={{ width: 80, height: 40, borderWidth: 1, borderColor: edits[r.itemId] !== undefined ? colors.primary : colors.line, borderRadius: 10, paddingHorizontal: 10, fontFamily: font.semibold, color: colors.ink, backgroundColor: '#fff' }}
               />
               <T v="tiny" style={{ width: 44 }}>

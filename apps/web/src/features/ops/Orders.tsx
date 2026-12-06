@@ -201,7 +201,7 @@ export function OpsOrderDetail() {
   if (q.isLoading || !q.data) return <PageLoader />;
   const o = q.data;
   const canOperate = can(user?.role, 'operateOrders');
-  const moves = canOperate ? nextStatuses(o.status, user!.role).filter((s) => !['CANCELLED', 'PACKED', 'ASSIGNED'].includes(s)) : [];
+  const moves = canOperate ? nextStatuses(o.status, user!.role).filter((s) => !['CANCELLED', 'ASSIGNED'].includes(s) && !(s === 'PACKED' && o.status !== 'ASSIGNED')) : [];
   const canPack = canOperate && ['PLACED', 'CONFIRMED', 'PACKING'].includes(o.status);
   const effSubtotal = o.items.reduce((s, i) => s + i.pricePaise * effectiveLineQty(i), 0);
 

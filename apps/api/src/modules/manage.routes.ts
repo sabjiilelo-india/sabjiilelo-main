@@ -4,6 +4,7 @@ import {
   bannerUpsertSchema,
   categoryUpsertSchema,
   couponUpsertSchema,
+  formatINR,
   itemUpsertSchema,
   priceBoardSchema,
   slotUpsertSchema,
@@ -19,6 +20,8 @@ import { prisma } from '../lib/prisma';
 import { body, pageParams, param, parse, q } from '../lib/http';
 import { badRequest, notFound } from '../lib/errors';
 import { audit } from '../lib/audit';
+import { logger } from '../lib/logger';
+import { notify } from '../services/notifier';
 import { itemInclude, toBanner, toCategory, toCoupon, toItem, toSlot } from '../lib/serializers';
 import { assertSameArea, authenticate, me, requirePermission, scopeArea } from '../middleware/auth';
 
@@ -292,8 +295,30 @@ function couponData(input: ReturnType<typeof couponUpsertSchema.parse>) {
   return { ...input, validFrom: ymdToDate(input.validFrom), validTo: ymdToDate(input.validTo) };
 }
 
+/** Tells customers who opted in to "Offers & deals" about a new coupon in their area. Never blocks the request. */
+async function announceCoupon(c: { code: string; type: string; value: number; minOrderPaise: number; description: string | null; areaId: string; isActive: boolean }) {
+  if (!c.isActive) return;
+  const customers = await prisma.user.findMany({
+    where: {
+      role: 'CUSTOMER',
+      status: 'ACTIVE',
+      notifyOffers: true,
+      OR: [{ areaId: c.areaId }, { addresses: { some: { areaId: c.areaId, isDeleted: false } } }],
+    },
+    select: { id: true },
+    take: 5000,
+  });
+  const what = c.type === 'PERCENT' ? `${c.value}% off` : `${formatINR(c.value)} off`;
+  const min = c.minOrderPaise > 0 ? ` on orders above ${formatINR(c.minOrderPaise)}` : '';
+  await notify(
+    customers.map((u) => u.id),
+    { title: `New offer: ${what} 🎉`, body: `Use code ${c.code}${min}.${c.description ? ` ${c.description}` : ''}`, kind: 'offer', data: { screen: 'offers' } },
+  );
+}
+
 manageRouter.post('/coupons', requirePermission('manageCoupons'), async (req, res) => {
   const c = await prisma.coupon.create({ data: { ...couponData(body(req, couponUpsertSchema)), areaId: scopeArea(req) } });
+  void announceCoupon(c).catch((err) => logger.warn({ err }, 'coupon announcement failed'));
   res.status(201).json(toCoupon(c));
 });
 

@@ -310,6 +310,9 @@ describe('Sabjii Le Lo end to end', () => {
 
     // Prepaid: reject 1 of 3 packs -> instant refund of ₹20 (under the ₹50 auto limit)
     await request(app).post(`/api/rider/orders/${ctx.preOrder}/start`).set(as('rider')).expect(200);
+    // Delivering before "arrived" is refused: the customer must get to open the box first.
+    await request(app).post(`/api/rider/orders/${ctx.preOrder}/deliver`).set(as('rider')).send({}).expect(409);
+    await request(app).post(`/api/rider/orders/${ctx.preOrder}/arrived`).set(as('rider')).expect(200);
     const pre = await request(app).get(`/api/rider/orders/${ctx.preOrder}`).set(as('rider')).expect(200);
     const delivered = await request(app)
       .post(`/api/rider/orders/${ctx.preOrder}/deliver`)
@@ -323,6 +326,9 @@ describe('Sabjii Le Lo end to end', () => {
 
     // COD: delivered in full, cash collected
     await request(app).post(`/api/rider/orders/${ctx.codOrder}/start`).set(as('rider')).expect(200);
+    await request(app).post(`/api/rider/orders/${ctx.codOrder}/arrived`).set(as('rider')).expect(200);
+    // Cash that does not match the bill is refused.
+    await request(app).post(`/api/rider/orders/${ctx.codOrder}/deliver`).set(as('rider')).send({ codCollectedPaise: 100 }).expect(400);
     const cod = await request(app).post(`/api/rider/orders/${ctx.codOrder}/deliver`).set(as('rider')).send({}).expect(200);
     expect(cod.body.status).toBe('DELIVERED');
     expect(cod.body.codCollectedPaise).toBe(cod.body.finalPayablePaise);
@@ -377,6 +383,16 @@ describe('Sabjii Le Lo end to end', () => {
 
     const inbox = await request(app).get('/api/vendor/pos').set(as('vendor')).expect(200);
     expect(inbox.body[0].id).toBe(po.body.id);
+
+    // A rate that was quoted can be cleared again.
+    await request(app).put('/api/vendor/rates').set(as('vendor')).send({ date: today, rates: [{ itemId: ctx.coconut, ratePaise: 5000 }] }).expect(200);
+    await request(app).put('/api/vendor/rates').set(as('vendor')).send({ date: today, rates: [{ itemId: ctx.coconut, ratePaise: null }] }).expect(200);
+    const afterClear = await request(app).get(`/api/vendor/rates?date=${today}`).set(as('vendor')).expect(200);
+    expect(afterClear.body.rates.find((r: { itemId: string }) => r.itemId === ctx.coconut).ratePaise).toBeNull();
+
+    // The vendor cannot offer more than was requested, or nothing at all.
+    await request(app).post(`/api/vendor/pos/${po.body.id}/respond`).set(as('vendor')).send({ action: 'ADJUST', items: [{ poItemId: po.body.items[0].id, acceptedQty: 20000 }] }).expect(400);
+    await request(app).post(`/api/vendor/pos/${po.body.id}/respond`).set(as('vendor')).send({ action: 'ADJUST', items: [{ poItemId: po.body.items[0].id, acceptedQty: 0 }] }).expect(400);
     await request(app)
       .post(`/api/vendor/pos/${po.body.id}/respond`)
       .set(as('vendor'))
@@ -479,5 +495,12 @@ describe('Sabjii Le Lo end to end', () => {
     expect(dash.body.ordersCount).toBeGreaterThanOrEqual(2);
     const csv = await request(app).get(`/api/reports/orders.csv?from=2020-01-01&to=2099-12-31`).set(as('accountant')).expect(200);
     expect(csv.text).toContain('Order No');
+  });
+
+  it('cuts off a blocked staff member straight away, not when their token expires', async () => {
+    await request(app).get('/api/vendor/ledger').set(as('vendor')).expect(200);
+    const vendorUser = await prisma.user.findUniqueOrThrow({ where: { phone: phones.vendor } });
+    await request(app).patch(`/api/staff/${vendorUser.id}`).set(as('admin')).send({ status: 'BLOCKED' }).expect(200);
+    await request(app).get('/api/vendor/ledger').set(as('vendor')).expect(403);
   });
 });

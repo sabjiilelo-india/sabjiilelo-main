@@ -141,7 +141,9 @@ export function OrderDetailPage() {
     mutationFn: () => api.me.reorder(id!),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['me', 'cart'] });
-      toast.success(`${r.added} items added to cart`);
+      if (r.added === 0) toast.info('None of these items are available right now');
+      else toast.success(`${r.added} item${r.added === 1 ? '' : 's'} added to cart`);
+      if (r.skipped > 0 && r.added > 0) toast.info(`${r.skipped} item${r.skipped === 1 ? ' is' : 's are'} no longer available and ${r.skipped === 1 ? 'was' : 'were'} left out`);
       nav('/cart');
     },
   });
@@ -158,7 +160,11 @@ export function OrderDetailPage() {
           <PartyPopper size={28} />
           <div>
             <div className="font-semibold">Order placed!</div>
-            <div className="text-sm text-white/85">We'll pick it fresh and deliver it today between 7 AM and 11 PM.</div>
+            <div className="text-sm text-white/85">{(() => {
+                const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+                const when = !o.slotDate || o.slotDate === today ? 'today' : `on ${new Date(o.slotDate + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+                return `We'll pick it fresh and deliver it ${when} between 7 AM and 11 PM.`;
+              })()}</div>
           </div>
         </div>
       )}

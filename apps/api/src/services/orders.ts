@@ -580,6 +580,19 @@ export async function cancelOrder(orderId: string, actor: Actor, reason: string)
   if (actor.role !== 'CUSTOMER' && actor.role !== 'SYSTEM') {
     await notify([o.customerId], { title: 'Order cancelled', body: `${o.orderNo} was cancelled: ${reason}`, data: { orderId: o.id } });
   }
+  if (actor.role === 'DELIVERY') {
+    const ops = await prisma.user.findMany({ where: { areaId: o.areaId, role: { in: ['ADMIN', 'MANAGER'] }, status: 'ACTIVE' }, select: { id: true } });
+    await notify(ops.map((u) => u.id), { title: `Order ${o.orderNo} not delivered`, body: `${actor.name ?? 'The rider'} cancelled it at the door: ${reason}. It is coming back to the store.`, data: { orderId: o.id } });
+  }
+  if (actor.role === 'CUSTOMER') {
+    // Confirm to the customer, and tell the store so nothing is packed or dispatched for a cancelled order.
+    await notify([o.customerId], { title: 'Order cancelled', body: `${o.orderNo} has been cancelled. Any amount paid will be refunded.`, data: { orderId: o.id } });
+    const ops = await prisma.user.findMany({ where: { areaId: o.areaId, role: { in: ['ADMIN', 'MANAGER'] }, status: 'ACTIVE' }, select: { id: true } });
+    await notify(
+      ops.map((u) => u.id),
+      { title: `Order ${o.orderNo} cancelled`, body: `The customer cancelled: ${reason}`, data: { orderId: o.id } },
+    );
+  }
   if (dispatched && o.riderId && actor.id !== o.riderId) {
     await notify([o.riderId], { title: 'Order cancelled', body: `${o.orderNo} was cancelled by the customer. Please return it to the store.`, data: { orderId: o.id } });
   }
@@ -621,7 +634,9 @@ export async function packOrder(orderId: string, actor: Actor, packed: { orderIt
       const qty = Math.min(it.qty, map.get(it.id) ?? it.qty);
       if (qty < it.qty) {
         shortages.push(`${it.name} ${it.variantLabel} × ${it.qty - qty}`);
-        await releaseStock(tx, o.areaId, o.slotDate!, it.itemId, (it.qty - qty) * it.baseQty);
+        const short = (it.qty - qty) * it.baseQty;
+        await releaseStock(tx, o.areaId, o.slotDate!, it.itemId, short);
+        await tx.stockMovement.create({ data: { areaId: o.areaId, itemId: it.itemId, type: 'RELEASE', qty: short, refType: 'Order', refId: o.id } });
       }
       await tx.orderItem.update({ where: { id: it.id }, data: { packedQty: qty } });
       effSubtotal += it.pricePaise * qty;
@@ -708,7 +723,8 @@ export async function riderArrived(orderId: string, actor: Actor) {
 export async function riderDeliver(orderId: string, actor: Actor, input: DeliverInput) {
   const o = await loadOrder(orderId);
   if (o.riderId !== actor.id) throw forbidden('This order is not assigned to you');
-  if (o.status !== 'OUT_FOR_DELIVERY' && o.status !== 'ARRIVED') throw new AppError(409, 'INVALID_STATUS', 'Start the delivery first');
+  if (o.status === 'OUT_FOR_DELIVERY') throw new AppError(409, 'INVALID_STATUS', "Tap \"I've arrived\" first, so the customer can open the box and check before handover");
+  if (o.status !== 'ARRIVED') throw new AppError(409, 'INVALID_STATUS', 'Start the delivery first');
   const area = await prisma.area.findUniqueOrThrow({ where: { id: o.areaId } });
 
   const rejections = new Map(input.rejections.map((r) => [r.orderItemId, r]));
@@ -727,6 +743,8 @@ export async function riderDeliver(orderId: string, actor: Actor, input: Deliver
   const status: OrderStatus = input.rejections.length ? 'PARTIALLY_DELIVERED' : 'DELIVERED';
   const isCod = o.paymentMode === 'COD';
   const collected = isCod ? input.codCollectedPaise ?? newFinal : null;
+  // The cash taken at the door must match the bill, or the rider's COD settlement would silently drift.
+  if (isCod && collected !== newFinal) throw badRequest(`Cash collected must be ${formatINR(newFinal)} to match the bill. Adjust the returned items, or collect the exact amount.`);
   const held = prepaidHeld(o);
   const refundAmount = isCod ? 0 : Math.max(0, held - newFinal);
   const autoRefund = refundAmount <= area.autoRefundLimitPaise;

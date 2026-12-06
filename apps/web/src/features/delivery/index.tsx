@@ -76,6 +76,11 @@ export function DeliveryOrder() {
     onSuccess: (o) => (done(o), toast.success('The customer has been told you are at the door')),
     onError: (e) => toast.error((e as Error).message),
   });
+  const cancel = useMutation({
+    mutationFn: (reason: string) => api.rider.cancel(id!, reason),
+    onSuccess: (o) => (done(o), toast.success('Order cancelled. Please bring it back to the store.')),
+    onError: (e) => toast.error((e as Error).message),
+  });
   const deliver = useMutation({
     mutationFn: () =>
       api.rider.deliver(id!, {
@@ -140,6 +145,18 @@ export function DeliveryOrder() {
         <div role="alert" className="rounded-2xl bg-danger/10 p-4 text-sm text-danger">
           <b>This order was cancelled{o.cancelReason ? `: ${o.cancelReason}` : ''}.</b> Please take it back to the store. Nothing to collect.
         </div>
+      )}
+
+      {(o.status === 'OUT_FOR_DELIVERY' || o.status === 'ARRIVED') && (
+        <Button
+          block
+          variant="ghost"
+          className="text-danger"
+          loading={cancel.isPending}
+          onClick={async () => (await confirm({ title: 'Cancel this order?', message: 'Use this only if the customer rejects the entire order at the door. You will bring it back to the store.', confirmText: 'Cancel order' })) && cancel.mutate('Customer refused the order at the door')}
+        >
+          Customer refused the whole order
+        </Button>
       )}
 
       {o.status === 'ASSIGNED' && (
@@ -244,9 +261,10 @@ export function DeliveryOrder() {
             )}
             {o.paymentMode !== 'COD' && payable < o.finalPayablePaise && <p className="mt-2 text-sm text-muted">{formatINR(o.finalPayablePaise - payable)} will be refunded to the customer.</p>}
           </Card>
-          <Button size="lg" block loading={deliver.isPending} onClick={async () => (await confirm({ title: 'Mark as delivered?', message: o.paymentMode === 'COD' ? `Confirm you collected ${formatINR(cash ?? payable)} in cash.` : 'The customer will be notified.', confirmText: 'Delivered' })) && deliver.mutate()}>
+          {o.status === 'OUT_FOR_DELIVERY' && <p className="text-center text-sm text-muted">Tap "I've arrived at the door" above so the customer can open the box, then mark it delivered.</p>}
+          {o.status === 'ARRIVED' && <Button size="lg" block loading={deliver.isPending} onClick={async () => (await confirm({ title: 'Mark as delivered?', message: o.paymentMode === 'COD' ? `Confirm you collected ${formatINR(cash ?? payable)} in cash.` : 'The customer will be notified.', confirmText: 'Delivered' })) && deliver.mutate()}>
             Mark delivered
-          </Button>
+          </Button>}
         </>
       )}
     </div>

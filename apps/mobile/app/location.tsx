@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
-import type { AreaRef } from '@sabjiilelo/shared';
+import { SERVICE_CITIES_TEXT, type AreaRef } from '@sabjiilelo/shared';
 import { api } from '../lib/api';
 import { GeoError, locateMe } from '../lib/geo';
 import { useShop } from '../lib/shop';
@@ -91,7 +91,7 @@ export default function Location() {
       {error && <T style={{ color: colors.danger, marginBottom: 10, textAlign: 'center' }}>{error}</T>}
       <Button title="Check availability" variant="outline" size="lg" loading={busy} onPress={check} />
       <T v="small" style={{ textAlign: 'center', marginTop: 16 }}>
-        Now delivering in Jabalpur and Satna
+        Now delivering in {SERVICE_CITIES_TEXT}
       </T>
     </Screen>
   );

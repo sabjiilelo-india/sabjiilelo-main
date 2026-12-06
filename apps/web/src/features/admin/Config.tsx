@@ -98,8 +98,8 @@ function SlotForm({ slot, onClose }: { slot: DeliverySlot | null; onClose: () =>
         <Field label="Ends">
           <Input type="time" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} />
         </Field>
-        <Field label="Cutoff (hours before start)">
-          <Input type="number" min={0} step="0.5" value={f.cutoffMinutesBefore / 60} onChange={(e) => setF({ ...f, cutoffMinutesBefore: Math.round(Number(e.target.value) * 60) })} />
+        <Field label="Stop taking orders (minutes before the slot ends)">
+          <Input type="number" min={0} step="5" value={f.cutoffMinutesBefore} onChange={(e) => setF({ ...f, cutoffMinutesBefore: Math.max(0, Math.round(Number(e.target.value))) })} />
         </Field>
         <Field label="Max orders per day">
           <Input type="number" min={1} value={f.capacity} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })} />

@@ -81,7 +81,7 @@ export function createHttp(config: HttpConfig) {
       });
     } catch {
       const host = /^https?:///.test(config.baseUrl) ? config.baseUrl.replace(/^https?:///, '').split('/')[0] : null;
-      throw new ApiError(0, 'NETWORK', host ? `Can't reach the server (${host}). Check your connection, and that your phone is on the same Wi-Fi as the server.` : 'No internet connection. Please check and try again.');
+      throw new ApiError(0, 'NETWORK', host ? `Can't reach the server (${host}). Check your internet connection and try again.` : 'No internet connection. Please check and try again.');
     }
 
     if (res.status === 401 && retry && !path.startsWith('/auth/')) {

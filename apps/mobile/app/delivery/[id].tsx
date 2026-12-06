@@ -37,6 +37,14 @@ export default function DeliveryOrder() {
     },
     onError: (e) => toast((e as Error).message),
   });
+  const cancel = useMutation({
+    mutationFn: (reason: string) => api.rider.cancel(id, reason),
+    onSuccess: (o) => {
+      update(o);
+      toast('Order cancelled. Please bring it back to the store.');
+    },
+    onError: (e) => toast((e as Error).message),
+  });
   const deliver = useMutation({
     mutationFn: (payable: number) =>
       api.rider.deliver(id, {
@@ -101,6 +109,17 @@ export default function DeliveryOrder() {
             <T style={{ flex: 1, color: colors.ink }}>Open-box delivery: let the customer open the box and check. They can accept, hand items back, or reject the whole order.</T>
           </Row>
         </Card>
+      )}
+
+      {handover && (
+        <Button
+          title="Customer refused the whole order"
+          variant="outline"
+          icon="close-circle"
+          style={{ marginTop: 12 }}
+          loading={cancel.isPending}
+          onPress={async () => (await confirm({ title: 'Cancel this order?', message: 'Use this only if the customer rejects the entire order at the door. You will bring it back to the store.', tone: 'danger', icon: 'close-circle', confirmText: 'Cancel order' })) && cancel.mutate('Customer refused the order at the door')}
+        />
       )}
 
       {o.status === 'ASSIGNED' && <Button title="Start delivery" size="lg" icon="bicycle" style={{ marginTop: 16 }} loading={start.isPending} onPress={() => start.mutate()} />}
@@ -173,7 +192,8 @@ export default function DeliveryOrder() {
             )}
             {o.paymentMode !== 'COD' && payable < o.finalPayablePaise && <T v="small" style={{ marginTop: 6 }}>{formatINR(o.finalPayablePaise - payable)} will be refunded to the customer.</T>}
           </Card>
-          <Button title="Mark delivered" size="lg" icon="checkmark-circle" style={{ marginTop: 16 }} loading={deliver.isPending} onPress={async () => (await confirm({ title: 'Mark as delivered?', message: o.paymentMode === 'COD' ? `Confirm you collected ${formatINR(cash != null ? Math.round(Number(cash) * 100) : payable)} in cash.` : 'The customer will be notified right away.', confirmText: 'Delivered', icon: 'checkmark-done' })) && deliver.mutate(payable)} />
+          {o.status === 'OUT_FOR_DELIVERY' && <T v="small" style={{ marginTop: 12, textAlign: 'center' }}>Tap "I've arrived" above so the customer can open the box, then mark it delivered.</T>}
+          {o.status === 'ARRIVED' && <Button title="Mark delivered" size="lg" icon="checkmark-circle" style={{ marginTop: 16 }} loading={deliver.isPending} onPress={async () => (await confirm({ title: 'Mark as delivered?', message: o.paymentMode === 'COD' ? `Confirm you collected ${formatINR(cash != null ? Math.round(Number(cash) * 100) : payable)} in cash.` : 'The customer will be notified right away.', confirmText: 'Delivered', icon: 'checkmark-done' })) && deliver.mutate(payable)} />}
         </>
       )}
     </Screen>

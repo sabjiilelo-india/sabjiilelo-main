@@ -34,6 +34,10 @@ export default function VendorPo() {
   const p = q.data;
   const editable = ['SENT', 'ACCEPTED', 'ADJUSTED'].includes(p.status);
   const changed = p.items.some((i) => toBaseQty(i.unitType, Number(qty[i.id] ?? 0)) !== i.orderedQty);
+  const qtyOf = (i: (typeof p.items)[number]) => toBaseQty(i.unitType, Number(qty[i.id] ?? 0));
+  const tooMuch = p.items.find((i) => qtyOf(i) > i.orderedQty);
+  const allZero = p.items.every((i) => qtyOf(i) <= 0);
+  const invalid = tooMuch ? `You cannot supply more ${tooMuch.name} than requested (${formatQty(tooMuch.unitType, tooMuch.orderedQty)}).` : allZero ? 'Every quantity is zero. Use "Decline" if you cannot supply this order.' : null;
   const total = p.items.reduce((s, i) => s + costPaise(i.unitType, toBaseQty(i.unitType, Number(qty[i.id] ?? 0)), i.ratePaise), 0);
 
   return (
@@ -88,7 +92,8 @@ export default function VendorPo() {
             placeholderTextColor={colors.muted}
             style={{ marginTop: 12, height: 46, borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12, fontFamily: font.regular, color: colors.ink, backgroundColor: '#fff' }}
           />
-          <Button title={changed ? 'Send adjusted quantities' : 'Accept order'} size="lg" style={{ marginTop: 14 }} loading={respond.isPending} onPress={() => respond.mutate(changed ? 'ADJUST' : 'ACCEPT')} />
+          {invalid && <T style={{ color: colors.danger, marginTop: 10 }}>{invalid}</T>}
+          <Button title={changed ? 'Send adjusted quantities' : 'Accept order'} size="lg" style={{ marginTop: 14 }} disabled={!!invalid} loading={respond.isPending} onPress={() => respond.mutate(changed ? 'ADJUST' : 'ACCEPT')} />
           <Button title="Decline" variant="ghost" style={{ marginTop: 6 }} loading={respond.isPending} onPress={async () => (await confirm({ title: 'Decline this order?', message: 'The store will look for another supplier.', tone: 'danger', confirmText: 'Decline' })) && respond.mutate('REJECT')} />
         </>
       )}

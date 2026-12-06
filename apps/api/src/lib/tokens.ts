@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import type { Role } from '@sabjiilelo/shared';
 import { env } from '../config/env';
 import { prisma } from './prisma';
+import { forgetUserStatus } from './userStatus';
 
 export interface AccessClaims {
   sub: string;
@@ -35,5 +36,6 @@ export async function createSession(userId: string, client: string) {
 }
 
 export async function revokeUserSessions(userId: string) {
+  forgetUserStatus(userId); // a blocked user must be re-checked straight away
   await prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
 }

@@ -3,6 +3,7 @@ import { can, type Permission, type Role } from '@sabjiilelo/shared';
 import { forbidden, unauthorized } from '../lib/errors';
 import { verifyAccess, type AccessClaims } from '../lib/tokens';
 import { q } from '../lib/http';
+import { isUserBlocked } from '../lib/userStatus';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -19,14 +20,22 @@ function readToken(req: Request): string | null {
   return null;
 }
 
-export function authenticate(req: Request, _res: Response, next: NextFunction) {
+export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const token = readToken(req);
   if (!token) return next(unauthorized());
+  let claims: AccessClaims;
   try {
-    req.user = verifyAccess(token);
-    next();
+    claims = verifyAccess(token);
   } catch {
-    next(unauthorized('Session expired'));
+    return next(unauthorized('Session expired'));
+  }
+  try {
+    // A user blocked after logging in loses access within seconds, not when the token expires.
+    if (await isUserBlocked(claims.sub)) return next(forbidden('This account is blocked. Contact support.'));
+    req.user = claims;
+    next();
+  } catch (e) {
+    next(e);
   }
 }
 

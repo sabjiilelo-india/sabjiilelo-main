@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
 import type { RazorpayCheckout } from '@sabjiilelo/shared';
 import { api } from '../lib/api';
-import { Loader } from '../components/ui';
+import { View } from 'react-native';
+import { Button, Loader, T } from '../components/ui';
 import { toast } from '../components/toast';
 
 /** Razorpay Standard Checkout inside a WebView, so it works in Expo Go without a native SDK. */
@@ -13,7 +14,21 @@ export default function Pay() {
   const { orderId, checkout } = useLocalSearchParams<{ orderId: string; checkout: string }>();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const rp = JSON.parse(checkout) as RazorpayCheckout;
+  let rp: RazorpayCheckout | null = null;
+  try {
+    rp = checkout ? (JSON.parse(checkout) as RazorpayCheckout) : null;
+  } catch {
+    rp = null;
+  }
+  // A missing or damaged checkout parameter must not crash the screen.
+  if (!rp || !orderId) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+        <T style={{ textAlign: 'center' }}>We could not start the payment. Please open your order and try again.</T>
+        <Button title="Go back" onPress={() => router.back()} />
+      </View>
+    );
+  }
   const options = {
     key: rp.keyId,
     amount: rp.amountPaise,
@@ -40,7 +55,12 @@ export default function Pay() {
 </body></html>`;
 
   async function onMessage(raw: string) {
-    const msg = JSON.parse(raw) as { type: string; res?: Record<string, string>; error?: string };
+    let msg: { type: string; res?: Record<string, string>; error?: string };
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
     if (msg.type === 'success' && msg.res) {
       setBusy(true);
       try {

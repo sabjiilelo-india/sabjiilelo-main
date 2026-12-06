@@ -79,6 +79,9 @@ function VendorOrder() {
   const p = q.data;
   const editable = ['SENT', 'ACCEPTED', 'ADJUSTED'].includes(p.status);
   const changed = p.items.some((i) => toBaseQty(i.unitType, Number(qty[i.id] ?? 0)) !== i.orderedQty);
+  const tooMuch = p.items.find((i) => toBaseQty(i.unitType, Number(qty[i.id] ?? 0)) > i.orderedQty);
+  const allZero = p.items.every((i) => toBaseQty(i.unitType, Number(qty[i.id] ?? 0)) <= 0);
+  const invalid = tooMuch ? `You cannot supply more ${tooMuch.name} than requested (${formatQty(tooMuch.unitType, tooMuch.orderedQty)}).` : allZero ? 'Every quantity is zero. Use "Decline" if you cannot supply this order.' : null;
   return (
     <>
       <button onClick={() => nav(-1)} className="mb-3 flex items-center gap-1 text-sm text-muted hover:text-primary">
@@ -127,7 +130,8 @@ function VendorOrder() {
           <Button variant="ghost" className="text-danger" loading={respond.isPending} onClick={async () => (await confirm({ title: 'Decline this order?', message: 'The store will look for another supplier.', tone: 'danger', confirmText: 'Decline' })) && respond.mutate('REJECT')}>
             Decline
           </Button>
-          <Button loading={respond.isPending} onClick={() => respond.mutate(changed ? 'ADJUST' : 'ACCEPT')}>
+          {invalid && <p className="w-full text-sm text-danger">{invalid}</p>}
+          <Button loading={respond.isPending} disabled={!!invalid} onClick={() => respond.mutate(changed ? 'ADJUST' : 'ACCEPT')}>
             {changed ? 'Send adjusted quantities' : 'Accept order'}
           </Button>
         </div>
@@ -148,9 +152,11 @@ function Rates() {
     mutationFn: () =>
       api.vendor.saveRates({
         date,
-        rates: Object.entries(edits)
-          .filter(([, v]) => Number(v) > 0)
-          .map(([itemId, v]) => ({ itemId, ratePaise: Math.round(Number(v) * 100) })),
+        rates: Object.entries(edits).flatMap(([itemId, v]): { itemId: string; ratePaise: number | null }[] => {
+          if (Number(v) > 0) return [{ itemId, ratePaise: Math.round(Number(v) * 100) }];
+          // Emptied a rate that was already saved: clear it.
+          return v.trim() === '' && q.data?.rates.find((r) => r.itemId === itemId)?.ratePaise != null ? [{ itemId, ratePaise: null }] : [];
+        }),
       }),
     onSuccess: (r) => {
       toast.success(`${r.saved} rates saved`);

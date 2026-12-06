@@ -15,6 +15,7 @@ import { ToastHost } from '../components/toast';
 import { CartButton, StackBar } from '../components/AppBar';
 import { ConfirmHost } from '../components/confirm';
 import { NotificationRouter } from '../components/NotificationRouter';
+import { SessionGuard } from '../components/SessionGuard';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -41,6 +42,7 @@ export default function RootLayout() {
           <AuthProvider>
             <ShopProvider>
               <StatusBar style="dark" />
+              <SessionGuard />
               <Stack
                 screenOptions={{
                   // One app bar for every pushed screen: back arrow (close icon on modals) + title + actions.
