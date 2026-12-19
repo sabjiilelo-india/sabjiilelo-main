@@ -196,7 +196,7 @@ export const addressUpsertSchema = z.object({
   label: z.string().trim().min(1).max(30).default('Home'),
   name: z.string().trim().min(2, 'Receiver name is required').max(80),
   phone: phoneSchema,
-  line1: z.string().trim().min(3).max(200),
+  line1: z.string().trim().min(1, 'Enter your house / flat number').max(200),
   landmark: z.string().trim().max(120).nullable().optional(),
   city: z.string().trim().min(2).max(60),
   pincode: pincodeSchema,

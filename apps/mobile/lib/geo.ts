@@ -34,7 +34,11 @@ export async function locateMe(): Promise<LocateResult> {
     // A balanced fix (city-block accuracy) is plenty for a pincode and arrives much faster than high accuracy.
     pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
   } catch {
-    pos = await Location.getLastKnownPositionAsync();
+    try {
+      pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
+    } catch {
+      pos = await Location.getLastKnownPositionAsync();
+    }
   }
   if (!pos) throw new GeoError("Couldn't get your position. Move to an open area or enter your pincode.");
   return api.catalog.locate(pos.coords.latitude, pos.coords.longitude);

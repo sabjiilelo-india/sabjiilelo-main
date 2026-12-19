@@ -17,12 +17,12 @@ const cache = new Map<string, { at: number; value: ReverseResult }>();
 const TTL_MS = 10 * 60 * 1000;
 
 export async function reverseGeocode(lat: number, lng: number): Promise<ReverseResult> {
-  // ~110 m grid: neighbouring requests reuse each other's answer.
-  const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
+  // ~11 m grid: only near-identical pins reuse an answer, so moving the pin to another street re-looks-up.
+  const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
 
-  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=en&lat=${lat}&lon=${lng}`;
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=19&accept-language=en&lat=${lat}&lon=${lng}`;
   const res = await fetch(url, {
     headers: { 'User-Agent': 'SabjiiLeLo/1.0 (sabjiilelo@gmail.com)', Accept: 'application/json' },
     signal: AbortSignal.timeout(9000),
@@ -38,7 +38,11 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseR
     pincode: /^\d{6}$/.test(pin) ? pin : null,
     city: a.city ?? a.town ?? a.village ?? a.county ?? a.state_district ?? null,
     state: a.state ?? null,
-    line1: [a.house_number, a.road ?? a.pedestrian, a.neighbourhood ?? a.suburb ?? a.quarter].filter(Boolean).join(', ') || null,
+    line1:
+      [a.house_number, a.road ?? a.pedestrian ?? a.footway ?? a.residential, a.neighbourhood ?? a.suburb ?? a.quarter ?? a.city_district ?? a.village]
+        .filter(Boolean)
+        .join(', ') ||
+      (data.display_name ? data.display_name.split(',').slice(0, 2).join(',').trim() : null),
     displayName: data.display_name ?? null,
   };
   if (cache.size > 500) cache.clear();

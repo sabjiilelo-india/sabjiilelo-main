@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Switch } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,14 +30,26 @@ export default function AddressForm() {
   });
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(existing?.lat != null && existing?.lng != null ? { lat: existing.lat, lng: existing.lng } : null);
 
+  // The street text we filled in ourselves, so a new pin can replace it without wiping what the customer typed.
+  const autoLine1 = useRef('');
+  const nextLine1 = (cur: string, found: string | null) => {
+    if (found && (!cur || cur === autoLine1.current)) {
+      autoLine1.current = found;
+      return found;
+    }
+    return cur;
+  };
+
   // Coming back from the map screen with a pin: fill the pin, pincode, city and (if still empty) the street.
   useFocusEffect(
     useCallback(() => {
       const r = takePickedLocation();
       if (!r) return;
       setCoords({ lat: r.lat, lng: r.lng });
-      setF((s) => ({ ...s, pincode: r.pincode ?? s.pincode, city: r.city ?? s.city, line1: s.line1 || r.line1 || '' }));
-      toast.success('Pin saved', 'Add your house / flat number');
+      setF((s) => ({ ...s, pincode: r.pincode ?? s.pincode, city: r.city ?? s.city, line1: nextLine1(s.line1, r.line1) }));
+      r.pincode && !r.serviceable
+        ? toast.error("We don't deliver here yet", `Pincode ${r.pincode} is not serviceable right now`)
+        : toast.success(r.serviceable ? 'Yes, we deliver here!' : 'Pin saved', 'Add your house / flat number');
     }, []),
   );
   const [locating, setLocating] = useState(false);
@@ -49,8 +61,8 @@ export default function AddressForm() {
     try {
       const r = await locateMe();
       setCoords({ lat: r.lat, lng: r.lng });
-      setF((s) => ({ ...s, pincode: r.pincode ?? s.pincode, city: r.city ?? s.city, line1: s.line1 || r.line1 || '' }));
-      toast.success('Location filled in', r.line1 ? 'Add your house / flat number' : 'Add your house number and street');
+      setF((s) => ({ ...s, pincode: r.pincode ?? s.pincode, city: r.city ?? s.city, line1: nextLine1(s.line1, r.line1) }));
+      toast.success(r.serviceable ? 'Yes, we deliver here!' : 'Location filled in', r.line1 ? 'Add your house / flat number' : 'Add your house number and street');
     } catch (e) {
       toast.error(e instanceof GeoError ? e.message : 'Could not get your location');
     } finally {
@@ -58,10 +70,25 @@ export default function AddressForm() {
     }
   }
   const [triedSave, setTriedSave] = useState(false);
-  const nameError = triedSave && f.name.trim().length < 2 ? 'Receiver name is required' : null;
+  const errs = {
+    name: f.name.trim().length < 2 ? 'Receiver name is required' : null,
+    phone: !/^[6-9]\d{9}$/.test(f.phone.trim()) ? 'Enter a valid 10-digit mobile number' : null,
+    line1: f.line1.trim().length < 1 ? 'Enter your house / flat number' : null,
+    city: f.city.trim().length < 2 ? 'Enter your city' : null,
+    pincode: !/^\d{6}$/.test(f.pincode.trim()) ? 'Enter a valid 6-digit pincode' : null,
+  };
+  const show = (k: keyof typeof errs) => (triedSave ? errs[k] : null);
   function submit() {
     setTriedSave(true);
-    if (f.name.trim().length < 2) return toast.error('Receiver name is required', 'Enter the name of the person who will receive the order');
+    const hints: Record<keyof typeof errs, string> = {
+      name: 'Enter the name of the person who will receive the order',
+      phone: 'We call this number at delivery',
+      line1: 'e.g. 4819/80, Flat 12, Napier Town',
+      city: 'Enter the city you want delivery in',
+      pincode: 'Pincode must be 6 digits',
+    };
+    const first = (Object.keys(errs) as (keyof typeof errs)[]).find((k) => errs[k]);
+    if (first) return toast.error(errs[first]!, hints[first]);
     save.mutate();
   }
   const save = useMutation({
@@ -69,10 +96,10 @@ export default function AddressForm() {
     onSuccess: (a) => {
       qc.invalidateQueries({ queryKey: qk.addresses });
       qc.invalidateQueries({ queryKey: ['me', 'quote'] });
-      toast(a.serviceable ? 'Address saved' : "Saved, but we don't deliver to this pincode yet");
+      a.serviceable ? toast.success('Address saved', 'Your delivery address is updated') : toast.error("Saved, but we don't deliver here yet", 'This pincode is not serviceable right now');
       router.back();
     },
-    onError: (e) => toast((e as Error).message),
+    onError: (e) => toast.error('Could not save address', (e as Error).message),
   });
 
   return (
@@ -96,12 +123,12 @@ export default function AddressForm() {
             <Chip key={l} label={l} active={f.label === l} onPress={() => set('label')(l)} />
           ))}
         </Row>
-        <Input label="Receiver name *" placeholder="Name of the person receiving the order" autoCapitalize="words" value={f.name} onChangeText={set('name')} error={nameError} />
-        <Input label="Phone" keyboardType="number-pad" maxLength={10} value={f.phone} onChangeText={set('phone')} />
-        <Input label="House / flat, street, area" value={f.line1} onChangeText={set('line1')} />
+        <Input label="Receiver name *" placeholder="Name of the person receiving the order" autoCapitalize="words" value={f.name} onChangeText={set('name')} error={show('name')} />
+        <Input label="Phone *" keyboardType="number-pad" maxLength={10} value={f.phone} onChangeText={set('phone')} error={show('phone')} />
+        <Input label="House / flat no., street, area *" placeholder="e.g. 4819/80, Napier Town" value={f.line1} onChangeText={set('line1')} error={show('line1')} />
         <Input label="Landmark (optional)" value={f.landmark} onChangeText={set('landmark')} />
-        <Input label="City" value={f.city} onChangeText={set('city')} />
-        <Input label="Pincode" keyboardType="number-pad" maxLength={6} value={f.pincode} onChangeText={set('pincode')} />
+        <Input label="City *" value={f.city} onChangeText={set('city')} error={show('city')} />
+        <Input label="Pincode *" keyboardType="number-pad" maxLength={6} value={f.pincode} onChangeText={set('pincode')} error={show('pincode')} />
         <Row style={{ justifyContent: 'space-between', marginBottom: 16 }}>
           <T>Make default address</T>
           <Switch value={f.isDefault} onValueChange={(v) => setF((s) => ({ ...s, isDefault: v }))} trackColor={{ true: colors.primary }} />

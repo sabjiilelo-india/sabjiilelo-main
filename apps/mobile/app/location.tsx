@@ -33,6 +33,7 @@ export default function Location() {
     try {
       const r = await api.catalog.serviceability(pincode);
       if (!r.serviceable || !r.area) return setError("We're not delivering here yet — coming soon!");
+      toast.success('Yes, we deliver here!', `${r.area.name} · Pincode ${pincode}`);
       done(r.area, pincode);
     } catch (e) {
       setError((e as Error).message);
@@ -48,7 +49,7 @@ export default function Location() {
       const r = await locateMe();
       if (r.pincode) setPincode(r.pincode);
       if (r.serviceable && r.area && r.pincode) {
-        toast.success(`Delivering to ${r.area.name}`, `Pincode ${r.pincode}`);
+        toast.success('Yes, we deliver here!', `${r.area.name} · Pincode ${r.pincode}`);
         return done(r.area, r.pincode);
       }
       setError(

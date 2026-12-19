@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
@@ -27,13 +27,23 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
   const [locating, setLocating] = useState(false);
   const [picking, setPicking] = useState(false);
 
+  // The street text we filled in ourselves, so a new pin can replace it without wiping what the customer typed.
+  const autoLine1 = useRef('');
+  const nextLine1 = (cur: string, found: string | null) => {
+    if (found && (!cur || cur === autoLine1.current)) {
+      autoLine1.current = found;
+      return found;
+    }
+    return cur;
+  };
+
   // Fill pincode, city and (if still empty) the street from where the customer is.
   async function fillFromGps() {
     setLocating(true);
     try {
       const r = await locateMe();
       setCoords({ lat: r.lat, lng: r.lng });
-      setForm((f) => ({ ...f, pincode: r.pincode ?? f.pincode, city: r.city ?? f.city, line1: f.line1 || r.line1 || '' }));
+      setForm((f) => ({ ...f, pincode: r.pincode ?? f.pincode, city: r.city ?? f.city, line1: nextLine1(f.line1, r.line1) }));
       toast.success('Location filled in', 'Add your house / flat number to finish.');
     } catch (e) {
       toast.error(e instanceof GeoError ? e.message : 'Could not get your location');
@@ -44,22 +54,37 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const [triedSave, setTriedSave] = useState(false);
-  const nameError = triedSave && form.name.trim().length < 2;
+  const errs = {
+    name: form.name.trim().length < 2 ? 'Receiver name is required' : null,
+    phone: !/^[6-9]\d{9}$/.test(form.phone.trim()) ? 'Enter a valid 10-digit mobile number' : null,
+    line1: form.line1.trim().length < 1 ? 'Enter your house / flat number' : null,
+    city: form.city.trim().length < 2 ? 'Enter your city' : null,
+    pincode: !/^\d{6}$/.test(form.pincode.trim()) ? 'Enter a valid 6-digit pincode' : null,
+  };
+  const show = (k: keyof typeof errs) => (triedSave ? errs[k] : null);
+  const hints: Record<keyof typeof errs, string> = {
+    name: 'Enter the name of the person who will receive the order',
+    phone: 'We call this number at delivery',
+    line1: 'e.g. 4819/80, Flat 12, Napier Town',
+    city: 'Enter the city you want delivery in',
+    pincode: 'Pincode must be 6 digits',
+  };
   function submit() {
     setTriedSave(true);
-    if (form.name.trim().length < 2) return toast.error('Receiver name is required', 'Enter the name of the person who will receive the order');
+    const first = (Object.keys(errs) as (keyof typeof errs)[]).find((k) => errs[k]);
+    if (first) return toast.error(errs[first]!, hints[first]);
     save.mutate();
   }
   const save = useMutation({
     mutationFn: () => (address ? api.me.updateAddress(address.id, { ...form, ...coords }) : api.me.createAddress({ ...form, ...coords })),
     onSuccess: (a) => {
       qc.invalidateQueries({ queryKey: qk.addresses });
-      if (!a.serviceable) toast.info("Saved. We don't deliver to this pincode yet.");
-      else toast.success('Address saved');
+      if (!a.serviceable) toast.info("Saved, but we don't deliver here yet", 'This pincode is not serviceable right now');
+      else toast.success('Address saved', 'Your delivery address is updated');
       onSaved?.(a);
       onClose();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error('Could not save address', (e as Error).message),
   });
 
   if (open && picking) {
@@ -71,7 +96,7 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
           onCancel={() => setPicking(false)}
           onConfirm={(r) => {
             setCoords({ lat: r.lat, lng: r.lng });
-            setForm((f) => ({ ...f, pincode: r.pincode ?? f.pincode, city: r.city ?? f.city, line1: f.line1 || r.line1 || '' }));
+            setForm((f) => ({ ...f, pincode: r.pincode ?? f.pincode, city: r.city ?? f.city, line1: nextLine1(f.line1, r.line1) }));
             toast.success('Pin saved', 'Add your house / flat number to finish.');
             setPicking(false);
           }}
@@ -117,23 +142,27 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
           ))}
         </div>
         <Field label="Receiver name *">
-          <Input value={form.name} onChange={set('name')} placeholder="Name of the person receiving the order" aria-invalid={nameError} required />
-          {nameError && <p className="mt-1 text-xs text-danger">Receiver name is required</p>}
+          <Input value={form.name} onChange={set('name')} placeholder="Name of the person receiving the order" aria-invalid={!!show('name')} />
+          {show('name') && <p className="mt-1 text-xs text-danger">{show('name')}</p>}
         </Field>
-        <Field label="Phone">
-          <Input inputMode="numeric" maxLength={10} value={form.phone} onChange={set('phone')} />
+        <Field label="Phone *">
+          <Input inputMode="numeric" maxLength={10} value={form.phone} onChange={set('phone')} aria-invalid={!!show('phone')} />
+          {show('phone') && <p className="mt-1 text-xs text-danger">{show('phone')}</p>}
         </Field>
-        <Field label="House / flat, street, area" className="sm:col-span-2">
-          <Input value={form.line1} onChange={set('line1')} />
+        <Field label="House / flat no., street, area *" className="sm:col-span-2">
+          <Input value={form.line1} onChange={set('line1')} placeholder="e.g. 4819/80, Napier Town" aria-invalid={!!show('line1')} />
+          {show('line1') && <p className="mt-1 text-xs text-danger">{show('line1')}</p>}
         </Field>
         <Field label="Landmark (optional)" className="sm:col-span-2">
           <Input value={form.landmark ?? ''} onChange={set('landmark')} />
         </Field>
-        <Field label="City">
-          <Input value={form.city} onChange={set('city')} />
+        <Field label="City *">
+          <Input value={form.city} onChange={set('city')} aria-invalid={!!show('city')} />
+          {show('city') && <p className="mt-1 text-xs text-danger">{show('city')}</p>}
         </Field>
-        <Field label="Pincode">
-          <Input inputMode="numeric" maxLength={6} value={form.pincode} onChange={set('pincode')} />
+        <Field label="Pincode *">
+          <Input inputMode="numeric" maxLength={6} value={form.pincode} onChange={set('pincode')} aria-invalid={!!show('pincode')} />
+          {show('pincode') && <p className="mt-1 text-xs text-danger">{show('pincode')}</p>}
         </Field>
         <div className="sm:col-span-2">
           <Toggle checked={form.isDefault} onChange={(v) => setForm((f) => ({ ...f, isDefault: v }))} label="Make this my default address" />
