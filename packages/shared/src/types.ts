@@ -574,7 +574,7 @@ export interface ApiErrorBody {
 
 export interface CoinTxn {
   id: string;
-  type: 'EARN' | 'SPEND' | 'REFUND';
+  type: 'EARN' | 'SPEND' | 'REFUND' | 'BONUS' | 'EXPIRE';
   coins: number;
   balanceAfter: number;
   note: string | null;
@@ -584,5 +584,19 @@ export interface CoinTxn {
 
 export interface CoinSummary {
   balance: number;
+  /** When the current balance expires (null if there is nothing to expire). */
+  expiresAt: string | null;
+  /** Days left before the balance expires, when it is close (<= COIN_EXPIRY_WARN_DAYS). */
+  expiresInDays: number | null;
+  level: { name: string; emoji: string; earnPercent: number; deliveredOrders: number; next: { name: string; emoji: string; earnPercent: number; ordersToGo: number } | null };
+  streak: { count: number; checkedInToday: boolean; todayReward: number; nextReward: number; dayInCycle: number };
+  referral: { code: string; friendCoins: number; referrerCoins: number; referredCount: number; canApply: boolean };
   history: CoinTxn[];
+}
+
+export interface CheckinResult {
+  coins: number;
+  streak: number;
+  balance: number;
+  weekBonus: boolean;
 }

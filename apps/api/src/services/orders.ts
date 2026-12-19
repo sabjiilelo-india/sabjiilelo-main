@@ -28,6 +28,7 @@ import {
 import { prisma, type Tx } from '../lib/prisma';
 import { AppError, badRequest, forbidden, notFound } from '../lib/errors';
 import { ymd } from '../lib/http';
+import { earnPercentFor, expireCoinsIfDue, grantCoins, rewardReferralIfFirstDelivery } from './coins';
 import { logger } from '../lib/logger';
 import { toIssue, toRefund } from '../lib/serializers';
 import { gateway } from './payments';
@@ -265,6 +266,7 @@ async function checkCoupon(areaId: string, userId: string, code: string | null |
 }
 
 async function coinBalanceOf(userId: string): Promise<number> {
+  await expireCoinsIfDue(userId);
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { coinBalance: true } });
   return u?.coinBalance ?? 0;
 }
@@ -771,7 +773,7 @@ export async function riderDeliver(orderId: string, actor: Actor, input: Deliver
   const held = prepaidHeld(o);
   const refundAmount = isCod ? 0 : Math.max(0, held - newFinal);
   const autoRefund = refundAmount <= area.autoRefundLimitPaise;
-  const earned = o.customerId ? coinsEarned(newFinal) : 0;
+  const earned = o.customerId ? coinsEarned(newFinal, await earnPercentFor(o.customerId)) : 0;
   const rejectedText = input.rejections
     .map((r) => `${o.items.find((i) => i.id === r.orderItemId)!.name} × ${r.qty} (${r.reason})`)
     .join(', ');
@@ -795,9 +797,9 @@ export async function riderDeliver(orderId: string, actor: Actor, input: Deliver
       },
     });
     if (earned > 0 && o.customerId) {
-      const after = await tx.user.update({ where: { id: o.customerId }, data: { coinBalance: { increment: earned } }, select: { coinBalance: true } });
-      await tx.coinTxn.create({ data: { userId: o.customerId, orderId: o.id, type: 'EARN', coins: earned, balanceAfter: after.coinBalance, note: `Earned on ${o.orderNo}` } });
+      await grantCoins(tx, o.customerId, earned, 'EARN', `Earned on ${o.orderNo}`, o.id);
     }
+    if (o.customerId) await rewardReferralIfFirstDelivery(tx, o.customerId, o.id);
     await addEvent(tx, o.id, status, actor, rejectedText ? `Returned at door: ${rejectedText}` : null);
     if (refundAmount > 0) await createRefund(tx, o, 'DOORSTEP', refundAmount, `Returned at door: ${rejectedText}`, autoRefund);
     if (isCod && collected) {

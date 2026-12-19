@@ -121,7 +121,7 @@ export default function Home() {
                 <T style={{ fontSize: 34 }}>🪙</T>
                 <View style={{ flex: 1 }}>
                   <T style={{ fontFamily: font.bold, color: '#6b4500', fontSize: 15 }}>Earn Sabjii Coins on every order</T>
-                  <T style={{ color: '#8a5a00', fontSize: 12.5 }}>{balance > 0 ? `You have ${balance} coins to spend (₹${balance} off)` : '2% back as coins · use them on your next bill'}</T>
+                  <T style={{ color: '#8a5a00', fontSize: 12.5 }}>{balance > 0 ? `You have ${balance} coins to spend (₹${(balance / 10).toFixed(balance % 10 ? 1 : 0)} off) · collect daily coins` : 'Daily coins · levels · refer friends · up to 4% back'}</T>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#8a5a00" />
               </View>

@@ -58,6 +58,14 @@ services:
     envVars:
       - key: VITE_API_URL
         value: /api
+    headers:
+      # index.html must always be re-fetched so it points at the newest hashed files; the hashed files never change.
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
     routes:
       # Same-origin API keeps the refresh cookie first-party (no third-party cookie issues).
       - type: rewrite

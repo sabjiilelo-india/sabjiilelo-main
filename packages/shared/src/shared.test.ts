@@ -16,6 +16,8 @@ import {
   COD_FEE_PAISE,
   COIN_VALUE_PAISE,
   coinsEarned,
+  coinLevel,
+  streakReward,
   deliveryEta,
   haversineKm,
   maxCoinsUsable,
@@ -161,20 +163,40 @@ describe('cash on delivery and coins', () => {
   });
 
   it('caps coin use at 20% of the bill and at the balance', () => {
-    expect(maxCoinsUsable(20000, 1000)).toBe(40); // 20% of Rs 200
+    expect(maxCoinsUsable(20000, 5000)).toBe(400); // 20% of Rs 200 = Rs 40 = 400 coins
     expect(maxCoinsUsable(20000, 15)).toBe(15);
     expect(maxCoinsUsable(20000, 0)).toBe(0);
-    const t = computeTotals(lines, fees, null, { coinBalance: 100, useCoins: true });
-    expect(t.coinsUsed).toBe(40);
-    expect(t.coinDiscountPaise).toBe(40 * COIN_VALUE_PAISE);
+    const t = computeTotals(lines, fees, null, { coinBalance: 1000, useCoins: true });
+    expect(t.coinsUsed).toBe(400);
+    expect(t.coinDiscountPaise).toBe(400 * COIN_VALUE_PAISE);
     expect(t.totalPaise).toBe(22500 - 4000);
     expect(computeTotals(lines, fees, null, { coinBalance: 100 }).coinsUsed).toBe(0);
   });
 
   it('earns 2% of what was paid, rounded down to whole coins', () => {
-    expect(coinsEarned(50000)).toBe(10); // Rs 500 -> 10 coins
-    expect(coinsEarned(4900)).toBe(0);
+    expect(coinsEarned(50000)).toBe(100); // Rs 500 -> Rs 10 back -> 100 coins
+    expect(coinsEarned(4900)).toBe(9);
     expect(coinsEarned(0)).toBe(0);
+  });
+
+  it('earns more coins at higher member levels', () => {
+    expect(coinsEarned(50000, 3)).toBe(150);
+    expect(coinsEarned(50000, 4)).toBe(200);
+  });
+
+  it('moves customers up levels by delivered orders and says how far the next one is', () => {
+    expect(coinLevel(0)).toMatchObject({ name: 'Green', earnPercent: 2, next: { name: 'Silver', ordersToGo: 3 } });
+    expect(coinLevel(2).next?.ordersToGo).toBe(1);
+    expect(coinLevel(3)).toMatchObject({ name: 'Silver', earnPercent: 3 });
+    expect(coinLevel(10)).toMatchObject({ name: 'Gold', earnPercent: 4, next: null });
+  });
+
+  it('pays a bigger coin prize on day 7 of a streak, then starts over', () => {
+    expect(streakReward(1)).toBe(10);
+    expect(streakReward(6)).toBe(10);
+    expect(streakReward(7)).toBe(100);
+    expect(streakReward(8)).toBe(10);
+    expect(streakReward(14)).toBe(100);
   });
 });
 

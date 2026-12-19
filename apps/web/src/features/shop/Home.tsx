@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Clock, Coins, PackageOpen, ShieldCheck, Sparkles, Truck } from 'lucide-react';
 import { qk } from '@sabjiilelo/api-client';
-import { COIN_EARN_PERCENT, formatDateLabel, formatINR, produceEmoji, type Category } from '@sabjiilelo/shared';
+import { formatDateLabel, formatINR, produceEmoji, type Category } from '@sabjiilelo/shared';
 import { api } from '../../lib/api';
 import { useShop } from '../../lib/shop';
 import { useAuth } from '../../lib/auth';
@@ -110,8 +110,8 @@ export function Home() {
           <Coins size={26} />
         </span>
         <span className="flex-1">
-          <span className="block font-semibold text-ink">Earn Sabjii Coins on every order</span>
-          <span className="text-sm text-body/80">Get {COIN_EARN_PERCENT}% back in coins when your order is delivered. 1 coin = ₹1 off your next bill.</span>
+          <span className="block font-semibold text-ink">Earn Sabjii Coins on every order 🪙</span>
+          <span className="text-sm text-body/80">Collect daily coins, climb levels and refer friends. Get up to 4% back on every order · 10 coins = ₹1 off.</span>
         </span>
         <ChevronRight className="shrink-0 text-amber-700" />
       </Link>

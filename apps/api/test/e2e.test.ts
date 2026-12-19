@@ -8,6 +8,7 @@ import request from 'supertest';
 import type { Express } from 'express';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { COIN_VALUE_PAISE } from '@sabjiilelo/shared';
 
 let app: Express;
 const rnd = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
@@ -455,7 +456,7 @@ describe('Sabjii Le Lo end to end', () => {
     const q = await request(app).post('/api/me/checkout/quote').set(as('customer')).send({ addressId: ctx.addressId, paymentMode: 'COD', useCoins: true }).expect(200);
     expect(q.body.coinBalance).toBe(balance);
     expect(q.body.coinsUsed).toBe(balance);
-    expect(q.body.coinDiscountPaise).toBe(balance * 100);
+    expect(q.body.coinDiscountPaise).toBe(balance * COIN_VALUE_PAISE);
 
     const o = await request(app)
       .post('/api/me/orders')

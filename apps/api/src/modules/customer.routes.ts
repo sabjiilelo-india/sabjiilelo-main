@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   addressUpsertSchema,
   cancelSchema,
@@ -6,7 +7,6 @@ import {
   issueCreateSchema,
   placeOrderSchema,
   quoteSchema,
-  type CoinSummary,
   ratingSchema,
   todayIST,
   ymdToDate,
@@ -17,6 +17,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors';
 import { toAddress, toCoupon } from '../lib/serializers';
 import { authenticate, me, requireRole } from '../middleware/auth';
 import { catalogDate } from '../services/slots';
+import { applyReferral, coinSummary, dailyCheckin } from '../services/coins';
 import {
   cancelOrder,
   getCart,
@@ -126,26 +127,21 @@ customerRouter.get('/coupons', async (req, res) => {
   res.json(rows.filter((c) => c.usageLimit == null || c.usedCount < c.usageLimit).map(toCoupon));
 });
 
-/** Sabjii Coins balance and recent history. */
+/** Sabjii Coins: balance, level, streak, referral and history. */
 customerRouter.get('/coins', async (req, res) => {
-  const userId = me(req).sub;
-  const [user, rows] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { coinBalance: true } }),
-    prisma.coinTxn.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50, include: { order: { select: { orderNo: true } } } }),
-  ]);
-  const out: CoinSummary = {
-    balance: user.coinBalance,
-    history: rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      coins: r.coins,
-      balanceAfter: r.balanceAfter,
-      note: r.note,
-      orderNo: r.order?.orderNo ?? null,
-      createdAt: r.createdAt.toISOString(),
-    })),
-  };
-  res.json(out);
+  res.json(await coinSummary(me(req).sub));
+});
+
+/** Daily check-in for streak coins. */
+customerRouter.post('/coins/checkin', async (req, res) => {
+  res.json(await dailyCheckin(me(req).sub));
+});
+
+/** Use a friend's referral code (once, before the first order). */
+customerRouter.post('/coins/referral', async (req, res) => {
+  const { code } = body(req, z.object({ code: z.string().trim().min(3).max(20) }));
+  await applyReferral(me(req).sub, code);
+  res.json({ ok: true });
 });
 
 customerRouter.post('/checkout/quote', async (req, res) => {

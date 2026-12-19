@@ -12,6 +12,7 @@ import type {
   CatalogItem,
   Category,
   CodRow,
+  CheckinResult,
   CoinSummary,
   Coupon,
   DashboardSummary,
@@ -112,6 +113,8 @@ export function createEndpoints(http: Http) {
       quote: (addressId: string, couponCode?: string | null, opts: { paymentMode?: 'RAZORPAY' | 'COD'; useCoins?: boolean } = {}) =>
         http.post<Quote>('/me/checkout/quote', { addressId, couponCode, ...opts }),
       coins: () => http.get<CoinSummary>('/me/coins'),
+      coinCheckin: () => http.post<CheckinResult>('/me/coins/checkin', {}),
+      applyReferral: (code: string) => http.post<{ ok: true }>('/me/coins/referral', { code }),
       placeOrder: (body: In<typeof S.placeOrderSchema>) => http.post<PlaceOrderResponse>('/me/orders', body),
       orders: (page = 1) => http.get<Paginated<OrderSummary>>('/me/orders', { page }),
       order: (id: string) => http.get<OrderDetail>(`/me/orders/${id}`),

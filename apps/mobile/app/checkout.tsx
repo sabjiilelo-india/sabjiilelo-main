@@ -244,7 +244,7 @@ export default function Checkout() {
                 <T style={{ fontFamily: font.semibold, color: colors.ink }}>Use Sabjii Coins</T>
                 <T v="small">
                   {q.maxCoinsUsable > 0
-                    ? `You have ${q.coinBalance} coins · use up to ${q.maxCoinsUsable} (₹${q.maxCoinsUsable}) on this order`
+                    ? `You have ${q.coinBalance} coins · use up to ${q.maxCoinsUsable} (₹${(q.maxCoinsUsable / 10).toFixed(q.maxCoinsUsable % 10 ? 1 : 0)}) on this order`
                     : `You have ${q.coinBalance} coins · add more items to use them`}
                 </T>
               </View>

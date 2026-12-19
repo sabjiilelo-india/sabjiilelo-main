@@ -15,6 +15,16 @@ import { Toaster } from './components/toast';
 import { ConfirmHost } from './components/confirm';
 import { App } from './App';
 
+// After a new deploy the old hashed files are gone. If a lazy chunk fails to load, reload once to pick up the new build.
+window.addEventListener('vite:preloadError', (e) => {
+  e.preventDefault();
+  if (sessionStorage.getItem('chunk-reload') !== '1') {
+    sessionStorage.setItem('chunk-reload', '1');
+    window.location.reload();
+  }
+});
+setTimeout(() => sessionStorage.removeItem('chunk-reload'), 10_000);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

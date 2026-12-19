@@ -203,6 +203,15 @@ model User {
   notifyOrders  Boolean    @default(true)
   notifyOffers  Boolean    @default(true)
   coinBalance   Int        @default(0)
+  // Coins lapse if the customer earns nothing for COIN_EXPIRY_DAYS; every earn pushes this date out.
+  coinsExpireAt DateTime?
+  // Daily check-in streak (dates are IST "YYYY-MM-DD").
+  streakCount     Int     @default(0)
+  lastCheckinDate String?
+  // Refer & earn.
+  referralCode     String?  @unique
+  referredById     String?
+  referralRewarded Boolean  @default(false)
   deletedAt     DateTime?
   createdById   String?
   lastLoginAt   DateTime?
@@ -223,6 +232,8 @@ model User {
   riderCash        RiderCashDay[]        @relation("RiderCash")
   couponRedemption CouponRedemption[]
   coinTxns         CoinTxn[]
+  referredBy       User?                 @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals        User[]                @relation("Referrals")
 
   @@index([areaId, role])
 }
@@ -748,9 +759,11 @@ enum CoinTxnType {
   EARN
   SPEND
   REFUND
+  BONUS
+  EXPIRE
 }
 
-/** Ledger of Sabjii Coins. 1 coin = Rs 1 at checkout. coinBalance on User is the running total. */
+/** Ledger of Sabjii Coins. 10 coins = Rs 1 at checkout. coinBalance on User is the running total. */
 model CoinTxn {
   id           String      @id @default(cuid())
   userId       String
