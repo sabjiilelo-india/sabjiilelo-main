@@ -212,10 +212,10 @@ describe('Sabjii Le Lo end to end', () => {
       .send({ addressId: ctx.addressId, slotId: ctx.slotId, slotDate: ctx.slotDate, paymentMode: 'RAZORPAY', channel: 'APP' })
       .expect(201);
     expect(pre.body.order.status).toBe('PAYMENT_PENDING');
-    expect(pre.body.razorpay.mock).toBe(true);
+    expect(pre.body.checkout.mock).toBe(true);
     ctx.preOrder = pre.body.order.id;
 
-    const mock = await request(app).post('/api/payments/mock-checkout').set(as('customer')).send({ razorpayOrderId: pre.body.razorpay.razorpayOrderId }).expect(200);
+    const mock = await request(app).post('/api/payments/mock-checkout').set(as('customer')).send({ gatewayOrderId: pre.body.checkout.gatewayOrderId }).expect(200);
     const paid = await request(app).post('/api/payments/verify').set(as('customer')).send({ orderId: ctx.preOrder, ...mock.body }).expect(200);
     expect(paid.body.status).toBe('PLACED');
     expect(paid.body.paymentStatus).toBe('PAID');

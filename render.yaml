@@ -37,12 +37,14 @@ services:
         sync: false
       - key: SUPERADMIN_PASSWORD
         sync: false
-      - key: RAZORPAY_KEY_ID
+      # Cashfree Payment Gateway (Dashboard > Developers > API Keys). Use sandbox keys + CASHFREE_ENV=sandbox first,
+      # then production keys + CASHFREE_ENV=production. The webhook is signed with the secret key, so there is no separate webhook secret.
+      - key: CASHFREE_APP_ID
         sync: false
-      - key: RAZORPAY_KEY_SECRET
+      - key: CASHFREE_SECRET_KEY
         sync: false
-      - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false
+      - key: CASHFREE_ENV
+        value: sandbox
       # Render disks are wiped on deploy: set this before staff upload real photos.
       - key: CLOUDINARY_URL
         sync: false

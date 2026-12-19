@@ -1,6 +1,7 @@
 import { ActivityIndicator, Modal, View } from 'react-native';
 import { Image } from 'expo-image';
 import { T, colors } from './ui';
+import { ToastHost } from './toast';
 
 /** Full-screen "working on it" card so slow actions (placing an order) never look frozen. */
 export function BusyOverlay({ visible, title, text }: { visible: boolean; title: string; text?: string }) {
@@ -20,6 +21,7 @@ export function BusyOverlay({ visible, title, text }: { visible: boolean; title:
           ) : null}
         </View>
       </View>
+      <ToastHost />
     </Modal>
   );
 }

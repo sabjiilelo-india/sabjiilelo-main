@@ -22,7 +22,7 @@ import { startPayment } from '../../lib/payment';
 import { Badge, Button, Card, Chip, Divider, Empty, ProduceImage, Row, Screen, Skeleton, StatusBadge, T, colors, font } from '../../components/ui';
 import { PhotoPicker } from '../../components/PhotoPicker';
 import { OrderTracker } from '../../components/OrderTracker';
-import { toast } from '../../components/toast';
+import { ToastHost, toast } from '../../components/toast';
 
 const CANCEL_REASONS = ['Ordered by mistake', 'Need to change items', 'Will not be home', 'Other'];
 
@@ -124,7 +124,7 @@ export default function OrderScreen() {
             <T style={{ flex: 1 }}>{o.riderName} {o.status === 'ARRIVED' ? 'is at your door.' : 'is delivering your order.'}</T>
           </Row>
         )}
-        {o.status === 'PAYMENT_PENDING' && o.razorpay && (
+        {o.status === 'PAYMENT_PENDING' && o.checkout && (
           <View style={{ marginTop: 14, backgroundColor: '#fdf1d0', padding: 12, borderRadius: 12 }}>
             <T>Payment pending. Complete it within 15 minutes to confirm.</T>
             <Button
@@ -133,7 +133,7 @@ export default function OrderScreen() {
               style={{ marginTop: 8 }}
               onPress={async () => {
                 try {
-                  const paid = await startPayment(o.id, o.razorpay!);
+                  const paid = await startPayment(o.id, o.checkout!);
                   if (paid) set(paid);
                 } catch (e) {
                   toast((e as Error).message);
@@ -305,7 +305,7 @@ function IssueSheet({ order, onClose, onDone }: { order: OrderDetail; onClose: (
     onError: (e) => toast((e as Error).message),
   });
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(11,26,16,0.4)', justifyContent: 'flex-end' }}>
         <View style={{ backgroundColor: colors.cream, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 }}>
           <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
@@ -338,6 +338,7 @@ function IssueSheet({ order, onClose, onDone }: { order: OrderDetail; onClose: (
           <Button title="Submit" style={{ marginTop: 16 }} loading={m.isPending} onPress={() => m.mutate()} />
         </View>
       </View>
+      <ToastHost />
     </Modal>
   );
 }

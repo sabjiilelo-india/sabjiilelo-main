@@ -9,7 +9,7 @@ import { GeoError, locateMe } from '../lib/geo';
 import { useShop } from '../lib/shop';
 import { takePickedLocation } from '../lib/pickedLocation';
 import { Button, Chip, Input, Row, Screen, T, colors } from '../components/ui';
-import { toast } from '../components/toast';
+import { ToastHost, toast } from '../components/toast';
 
 export default function AddressForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -57,6 +57,13 @@ export default function AddressForm() {
       setLocating(false);
     }
   }
+  const [triedSave, setTriedSave] = useState(false);
+  const nameError = triedSave && f.name.trim().length < 2 ? 'Receiver name is required' : null;
+  function submit() {
+    setTriedSave(true);
+    if (f.name.trim().length < 2) return toast.error('Receiver name is required', 'Enter the name of the person who will receive the order');
+    save.mutate();
+  }
   const save = useMutation({
     mutationFn: () => (id ? api.me.updateAddress(id, { ...f, ...coords }) : api.me.createAddress({ ...f, ...coords })),
     onSuccess: (a) => {
@@ -89,7 +96,7 @@ export default function AddressForm() {
             <Chip key={l} label={l} active={f.label === l} onPress={() => set('label')(l)} />
           ))}
         </Row>
-        <Input label="Receiver name" value={f.name} onChangeText={set('name')} />
+        <Input label="Receiver name *" placeholder="Name of the person receiving the order" autoCapitalize="words" value={f.name} onChangeText={set('name')} error={nameError} />
         <Input label="Phone" keyboardType="number-pad" maxLength={10} value={f.phone} onChangeText={set('phone')} />
         <Input label="House / flat, street, area" value={f.line1} onChangeText={set('line1')} />
         <Input label="Landmark (optional)" value={f.landmark} onChangeText={set('landmark')} />
@@ -99,8 +106,9 @@ export default function AddressForm() {
           <T>Make default address</T>
           <Switch value={f.isDefault} onValueChange={(v) => setF((s) => ({ ...s, isDefault: v }))} trackColor={{ true: colors.primary }} />
         </Row>
-        <Button title="Save address" size="lg" loading={save.isPending} onPress={() => save.mutate()} />
+        <Button title="Save address" size="lg" loading={save.isPending} onPress={submit} />
       </Screen>
+      <ToastHost />
     </KeyboardAvoidingView>
   );
 }

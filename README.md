@@ -51,7 +51,7 @@ Serviceable pincodes: Jabalpur 482001–482005, 482008, 482011; Satna 485001, 48
 
 ## Payments, OTP, images and push
 
-- **Razorpay**: with no keys the API runs a mock gateway, and checkout shows a "test payment" step. Add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` to switch to real test or live payments. Point the Razorpay webhook at `/api/payments/webhook`.
+- **Cashfree**: with no credentials the API runs a mock gateway, and checkout shows a "test payment" step. Add `CASHFREE_APP_ID` and `CASHFREE_SECRET_KEY` (and `CASHFREE_ENV=sandbox` or `production`) to switch to real test or live payments. Point the Cashfree webhook at `/api/payments/webhook` (it is signed with the secret key, so there is no separate webhook secret). Add your website and API domains to Cashfree's allowed domains.
 - **OTP**: `OTP_MODE=fixed` accepts `OTP_FIXED` for everyone. The MSG91 adapter goes in `apps/api/src/services/otp.ts`.
 - **Images**: stored under `apps/api/uploads` unless `CLOUDINARY_URL` is set. Set it in production, because Render's disk is wiped on every deploy.
 - **Push**: works once the app has an EAS project id (`eas init`) and runs as a development or production build.

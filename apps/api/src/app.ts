@@ -16,7 +16,7 @@ import { staffRouter } from './modules/staff.routes';
 import { catalogRouter } from './modules/catalog.routes';
 import { manageRouter } from './modules/manage.routes';
 import { customerRouter } from './modules/customer.routes';
-import { paymentsRouter, razorpayWebhook } from './modules/payments.routes';
+import { cashfreeWebhook, paymentsRouter } from './modules/payments.routes';
 import { invoiceRouter, opsRouter } from './modules/ops.routes';
 import { riderRouter } from './modules/rider.routes';
 import { vendorRouter } from './modules/vendor.routes';
@@ -37,8 +37,8 @@ export function createApp() {
   );
   if (!env.isTest) app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/health' } }));
 
-  // Must see the raw body to verify Razorpay's signature.
-  app.post('/api/payments/webhook', ...razorpayWebhook);
+  // Must see the raw body to verify Cashfree's signature.
+  app.post('/api/payments/webhook', ...cashfreeWebhook);
 
   app.use(compression());
   app.use(express.json({ limit: '1mb' }));
@@ -52,7 +52,15 @@ export function createApp() {
     res.json({ ok: true, time: new Date().toISOString() });
   });
 
-  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: env.isProd ? 30 : 1000, standardHeaders: true, legacyHeaders: false });
+  const authLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: env.isProd ? 120 : 1000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    // JSON error shape so the clients show a real message instead of "Request failed (429)".
+    handler: (_req, res) =>
+      res.status(429).json({ error: { code: 'TOO_MANY_REQUESTS', message: 'Too many attempts. Please try again in a minute.' } }),
+  });
   const api = express.Router();
   api.use('/auth', authLimiter, authRouter);
   api.use('/catalog', catalogRouter);

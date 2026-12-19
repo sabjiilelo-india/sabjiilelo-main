@@ -23,7 +23,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageLoader, 
 import { ImageUpload } from '../../components/ImageUpload';
 import { ProduceImage } from '../../components/ProduceImage';
 import { toast } from '../../components/toast';
-import { payWithRazorpay } from './payment';
+import { payOnline } from './payment';
 import { useMockPayConfirm } from './Checkout';
 
 export function OrdersPage() {
@@ -203,14 +203,14 @@ export function OrderDetailPage() {
             <img src="/icons/truck.webp" alt="" className="h-8 w-8 object-contain" /> {o.riderName} will deliver your order.
           </p>
         )}
-        {o.status === 'PAYMENT_PENDING' && o.razorpay && (
+        {o.status === 'PAYMENT_PENDING' && o.checkout && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 text-sm">
             <span>Payment pending. Complete it within 15 minutes to confirm your order.</span>
             <Button
               size="sm"
               onClick={async () => {
                 try {
-                  const paid = await payWithRazorpay(o.id, o.razorpay!, mockPay.confirm);
+                  const paid = await payOnline(o.id, o.checkout!, mockPay.confirm);
                   if (paid) refresh(paid);
                 } catch (e) {
                   toast.error((e as Error).message);

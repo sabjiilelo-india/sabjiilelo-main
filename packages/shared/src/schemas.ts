@@ -194,7 +194,7 @@ export const couponUpsertSchema = z.object({
 // ---------- customer ----------
 export const addressUpsertSchema = z.object({
   label: z.string().trim().min(1).max(30).default('Home'),
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(2, 'Receiver name is required').max(80),
   phone: phoneSchema,
   line1: z.string().trim().min(3).max(200),
   landmark: z.string().trim().max(120).nullable().optional(),
@@ -223,9 +223,10 @@ export const placeOrderSchema = z.object({
 });
 export const verifyPaymentSchema = z.object({
   orderId: id,
-  razorpayOrderId: z.string().min(1),
-  razorpayPaymentId: z.string().min(1),
-  razorpaySignature: z.string().min(1),
+  gatewayOrderId: z.string().min(1),
+  /** Only used by the development mock gateway; with real Cashfree the server checks the payment itself. */
+  paymentId: z.string().optional(),
+  signature: z.string().optional(),
 });
 export const cancelSchema = z.object({ reason: z.string().trim().min(2).max(200) });
 export const ratingSchema = z.object({ stars: z.number().int().min(1).max(5), comment: z.string().trim().max(500).optional() });

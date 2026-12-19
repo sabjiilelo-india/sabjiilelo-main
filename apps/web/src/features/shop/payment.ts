@@ -1,17 +1,22 @@
-import type { OrderDetail, RazorpayCheckout } from '@sabjiilelo/shared';
+import type { OrderDetail, PaymentCheckout } from '@sabjiilelo/shared';
 import { api } from '../../lib/api';
 
+interface CashfreeResult {
+  error?: { message?: string };
+  paymentDetails?: unknown;
+  redirect?: boolean;
+}
 declare global {
   interface Window {
-    Razorpay?: new (opts: Record<string, unknown>) => { open: () => void; on: (e: string, cb: (r: unknown) => void) => void };
+    Cashfree?: (opts: { mode: 'sandbox' | 'production' }) => { checkout: (o: { paymentSessionId: string; redirectTarget?: string }) => Promise<CashfreeResult | undefined> };
   }
 }
 
 function loadScript(): Promise<void> {
-  if (window.Razorpay) return Promise.resolve();
+  if (window.Cashfree) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
     s.onload = () => resolve();
     s.onerror = () => reject(new Error('Could not load the payment page. Check your connection.'));
     document.body.appendChild(s);
@@ -19,42 +24,20 @@ function loadScript(): Promise<void> {
 }
 
 /**
- * Runs Razorpay Checkout and verifies the payment with the API.
- * In mock mode (no keys on the server) `confirmMock` decides the outcome instead of the real popup.
+ * Opens Cashfree Checkout and then asks the server whether the order was really paid.
+ * Returns the paid order, or null if the customer closed the popup or the payment is still pending.
+ * In mock mode (no Cashfree credentials on the server) `confirmMock` decides the outcome instead.
  */
-export async function payWithRazorpay(orderId: string, rp: RazorpayCheckout, confirmMock: () => Promise<boolean>): Promise<OrderDetail | null> {
-  if (rp.mock) {
+export async function payOnline(orderId: string, c: PaymentCheckout, confirmMock: () => Promise<boolean>): Promise<OrderDetail | null> {
+  if (c.mock) {
     if (!(await confirmMock())) return null;
-    const signed = await api.payments.mockCheckout(rp.razorpayOrderId);
+    const signed = await api.payments.mockCheckout(c.gatewayOrderId);
     return api.payments.verify({ orderId, ...signed });
   }
   await loadScript();
-  return new Promise((resolve, reject) => {
-    const checkout = new window.Razorpay!({
-      key: rp.keyId,
-      amount: rp.amountPaise,
-      currency: rp.currency,
-      name: rp.name,
-      description: rp.description,
-      order_id: rp.razorpayOrderId,
-      prefill: rp.prefill,
-      theme: { color: '#0e5a32' },
-      handler: async (r: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-        try {
-          resolve(
-            await api.payments.verify({
-              orderId,
-              razorpayOrderId: r.razorpay_order_id,
-              razorpayPaymentId: r.razorpay_payment_id,
-              razorpaySignature: r.razorpay_signature,
-            }),
-          );
-        } catch (e) {
-          reject(e);
-        }
-      },
-      modal: { ondismiss: () => resolve(null) },
-    });
-    checkout.open();
-  });
+  const cashfree = window.Cashfree!({ mode: c.mode === 'production' ? 'production' : 'sandbox' });
+  await cashfree.checkout({ paymentSessionId: c.paymentSessionId, redirectTarget: '_modal' });
+  // Whatever the popup reports, the server checks with Cashfree before the order counts as paid.
+  const order = await api.payments.verify({ orderId, gatewayOrderId: c.gatewayOrderId });
+  return order.status === 'PAYMENT_PENDING' ? null : order;
 }

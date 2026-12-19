@@ -157,7 +157,7 @@ customerRouter.post('/orders', async (req, res) => {
   const input = body(req, placeOrderSchema);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: me(req).sub } });
   const order = await placeOrder({ id: user.id, name: user.name, phone: user.phone }, input);
-  res.status(201).json({ order, razorpay: order.razorpay });
+  res.status(201).json({ order, checkout: order.checkout });
 });
 
 customerRouter.get('/orders', async (req, res) => {

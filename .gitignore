@@ -12,3 +12,4 @@ apps/mobile/ios
 apps/api/uploads
 coverage
 .DS_Store
+.claude/skills/

@@ -8,7 +8,7 @@ Greenfield project (the repo only holds `THEME.md`). Sabjiilelo is a fruit and v
 ### Why React (Vite) + Express + Postgres + Expo works well
 - **Web**: the staff portal is dashboards and the customer shop sits behind a login, so neither needs server rendering. A Vite SPA is fast to build and costs almost nothing to host as a static site.
 - **Shared code**: web and Expo are both React. They share **TS types, zod schemas, the API client, TanStack Query hooks, the permission matrix and theme tokens** through monorepo packages. A change to an API contract becomes a compile error in both clients, which keeps them in sync.
-- **Separate Express API**: one source of truth for both clients. It's also the right home for Razorpay webhooks, cron (slot cutoff, unpaid auto-cancel, daily stock rollover), PDFs and push notifications.
+- **Separate Express API**: one source of truth for both clients. It's also the right home for payment-gateway webhooks, cron (slot cutoff, unpaid auto-cancel, daily stock rollover), PDFs and push notifications.
 
 ## Decisions log (from Q&A)
 | Topic | Decision |
@@ -24,7 +24,7 @@ Greenfield project (the repo only holds `THEME.md`). Sabjiilelo is a fruit and v
 | Auth | Phone + OTP. **OTP is fixed at `9999`** (no SMS provider yet). Super admin uses username + password at `/admin` (seeded) |
 | Users | **One role + one area per user**. Many managers, accountants, vendors and riders per area; **one admin per area** |
 | Catalog edits | Admin creates and edits items; Admin and Manager set daily price and stock |
-| Payments | Razorpay (test mode) + COD, with **no COD rules** in MVP |
+| Payments | Cashfree (sandbox first) + COD, with **no COD rules** in MVP |
 | Coupons/fees | Per-area coupons, minimum order, delivery fee, free-delivery threshold. **No wallet** |
 | Cancel | Free cancel until slot cutoff, with full auto-refund for prepaid. After that, admin or manager only |
 | Notifications | In-app timeline + **Expo push**. WhatsApp is out of the MVP (a Notifier interface is kept so it can be added) |
@@ -125,7 +125,7 @@ sabjiilelo/
    2. Only slots before their cutoff with remaining capacity are shown.
    3. Apply the coupon, then the minimum order, delivery fee and free-delivery threshold.
    4. **Place** runs in one DB transaction: lock and reserve `DailyStock`, book slot capacity, create the order.
-2. **Razorpay**: the server creates the Razorpay order, then the client checkout runs, then the server verifies the signature. The `payment.captured` webhook is idempotent. A cron job cancels `PAYMENT_PENDING` orders after 15 minutes and releases stock.
+2. **Cashfree** (replaced Razorpay): the server creates the Cashfree order, then the client checkout runs, then the server asks Cashfree for the real payment status. The `payment.captured` webhook is idempotent. A cron job cancels `PAYMENT_PENDING` orders after 15 minutes and releases stock.
 3. **Cancel**: the customer can cancel before the slot cutoff. Stock and slot are released, and prepaid orders get an auto refund.
 4. **Packing (manager)**:
    1. A slot-wise **pick list** shows totals per item.
@@ -136,7 +136,7 @@ sabjiilelo/
    1. Per item, mark **Rejected** (qty, reason, photo).
    2. Collect the recalculated COD amount, or prepaid orders get a doorstep refund.
    3. Mark Delivered or Partially delivered.
-   4. Doorstep refunds at or below `autoRefundLimit` are processed instantly through the Razorpay refund API; above it they go to the accountant.
+   4. Doorstep refunds at or below `autoRefundLimit` are processed instantly through the Cashfree refund API; above it they go to the accountant.
 7. **After delivery**: the customer can rate the order, and has **24h** to report an issue with a photo, which goes to the accountant queue.
 8. **POS**: the manager's counter screen. Search items, enter qty or weight, choose cash or UPI, optionally capture the customer's phone. This creates a `channel=POS` order, which is DELIVERED immediately, deducts stock and prints a receipt.
 9. **Supply**:
@@ -162,7 +162,7 @@ sabjiilelo/
 - **HR**: "Coming soon" placeholder.
 - **Customer (app + web `/`)**:
   - Splash with the theme truck animation, phone OTP, set location (pincode check), home (banners, categories, "Today's fresh picks", reorder last).
-  - Category list, search, item detail (variant chips + stepper), cart with fee and coupon breakdown, slot picker, checkout (Razorpay/COD).
+  - Category list, search, item detail (variant chips + stepper), cart with fee and coupon breakdown, slot picker, checkout (Cashfree/COD).
   - Order tracking timeline, order detail (rejected items, refund status), rate order, report issue, addresses, profile, notifications.
 - **Vendor (app)**: today's rates entry, PO inbox (accept/adjust/reject), supply history, ledger and payments.
 - **Delivery (app)**: online/offline, today's assigned orders by slot, order detail (call, navigate via Google Maps intent), doorstep rejection with camera, COD summary for the day.
@@ -177,7 +177,7 @@ sabjiilelo/
 1. **W1 Foundation**: monorepo, theme package, Prisma schema, migrations and seed (super admin, Jabalpur and Satna areas, demo staff, 30 items), auth (OTP 9999, password), RBAC, area scope, error handling, CI (lint, typecheck, test).
 2. **W2 Org + Catalog**: super admin and admin portal, staff CRUD, catalog with Cloudinary uploads.
 3. **W3 Commerce config**: daily stock and price boards, slots, coupons, fee rules, banners.
-4. **W4–5 Customer**: app and web shop through checkout, COD and Razorpay test mode, cancel, timeline, push notifications.
+4. **W4–5 Customer**: app and web shop through checkout, COD and Cashfree sandbox, cancel, timeline, push notifications.
 5. **W6 Ops**: pick list, packing and shortage, Bill of Supply PDF, dispatch.
 6. **W7 Delivery**: rider app, doorstep rejection, refunds (auto and queue), rating, 24h issues.
 7. **W8 Supply**: vendor app (rates, POs), demand view, GRN, vendor ledger.
@@ -189,7 +189,7 @@ sabjiilelo/
 - **Web**: Render Static Site with an SPA rewrite.
 - **Database**: Render Postgres with daily backups.
 - **Images**: Cloudinary free tier.
-- **Env**: `DATABASE_URL, JWT_SECRET, REFRESH_SECRET, OTP_MODE=fixed, OTP_FIXED=9999, RAZORPAY_KEY_ID/SECRET/WEBHOOK_SECRET, CLOUDINARY_*, SUPERADMIN_USERNAME/PASSWORD, CORS_ORIGINS, EXPO_ACCESS_TOKEN`.
+- **Env**: `DATABASE_URL, JWT_SECRET, REFRESH_SECRET, OTP_MODE=fixed, OTP_FIXED=9999, CASHFREE_APP_ID/SECRET_KEY/ENV, CLOUDINARY_*, SUPERADMIN_USERNAME/PASSWORD, CORS_ORIGINS, EXPO_ACCESS_TOKEN`.
 - **App**: EAS Build (Android first) with `EXPO_PUBLIC_API_URL`.
 
 ## Phase 2 backlog
@@ -197,13 +197,13 @@ HR (KYC, attendance, salary), substitution flow, wallet, subscriptions/daily bas
 
 ## Pending from you
 - Copy the brand assets (logo-full, hero-banner, farmer-banner, 3D icons, app icon) into the repo, for example `/design`.
-- Razorpay test keys and a Cloudinary account, by W4 and W2 respectively.
+- Cashfree sandbox keys and a Cloudinary account, by W4 and W2 respectively.
 
 ## Verification
 - **Vitest unit tests**: pricing and fees, coupon rules, unit/variant math, stock reservation and release, order state machine, refund auto-limit, area scope guard.
 - **Supertest API tests** per module, including cross-area 403 and role-forbidden checks.
 - **End-to-end run on seed data**:
-  1. Customer in Jabalpur orders COD and Razorpay test orders.
+  1. Customer in Jabalpur orders COD and Cashfree sandbox orders.
   2. Manager packs with a reduced qty and dispatches.
   3. Rider rejects one item at the door, and an auto-refund is triggered.
   4. Customer reports an issue, and the accountant approves it.
@@ -225,14 +225,14 @@ Built:
 Choices made during the build:
 - **Mobile styling**: plain React Native styles fed by the shared `@sabjiilelo/theme` tokens instead of NativeWind. Same colours and fonts as the web, fewer native build risks on Expo SDK 54.
 - **Brand assets**: stay in the repo-level `public/` folder (web `publicDir`, API `/static`). The mobile app keeps copies in `apps/mobile/assets`.
-- **Mobile Razorpay**: checkout runs in a WebView, so it works in Expo Go without the native SDK.
-- **Mock mode**: Razorpay runs a mock gateway until keys are set, and OTP is fixed at 9999 until MSG91 is configured. Uploads go to local disk until Cloudinary is configured.
+- **Mobile payments**: checkout runs in a WebView, so it works in Expo Go without the native SDK.
+- **Mock mode**: the payment gateway runs a mock until Cashfree keys are set, and OTP is fixed at 9999 until MSG91 is configured. Uploads go to local disk until Cloudinary is configured.
 - **Quantities**: stock is stored as integer base units (grams, millilitres or count) instead of decimals.
 - **Mobile bills**: the invoice PDF accepts the 15-minute access token as `?token=` so the phone can open bills in the browser.
 - **Stock rollover**: a job carries the latest stock board forward to the next two days if the manager hasn't set them.
 
 Still needed before launch:
-- Razorpay keys and webhook.
+- Cashfree production keys and webhook.
 - Cloudinary account.
 - EAS project id, for push notifications.
 - MSG91 DLT template, for real OTPs.

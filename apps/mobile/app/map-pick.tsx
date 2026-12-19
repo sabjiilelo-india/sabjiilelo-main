@@ -31,6 +31,9 @@ export default function MapPick() {
   const [error, setError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const seq = useRef(0);
+  // The map reports the same spot repeatedly; ignore moves under ~5 m so we don't repeat the lookup.
+  const onMove = (la: number, ln: number) =>
+    setPin((p) => (p && Math.abs(p.lat - la) < 0.00005 && Math.abs(p.lng - ln) < 0.00005 ? p : { lat: la, lng: ln }));
 
   // Starting point: a position passed in, else the last saved pin, else the phone's GPS, else a default.
   useEffect(() => {
@@ -78,11 +81,19 @@ export default function MapPick() {
   }
 
   function confirm() {
-    if (!result || !pin) return;
+    if (!pin) return;
     if (target === 'address') {
-      setPickedLocation({ ...result, lat: pin.lat, lng: pin.lng });
+      // The pin itself is what matters: use it right away, with whatever address details the lookup has found (if any).
+      const known = result && !looking ? result : null;
+      setPickedLocation({
+        pincode: null, city: null, state: null, line1: null, displayName: null, serviceable: false, area: null,
+        ...known,
+        lat: pin.lat,
+        lng: pin.lng,
+      });
       return router.back();
     }
+    if (!result) return;
     if (!result.serviceable || !result.area || !result.pincode) return;
     setLocation(result.area, result.pincode, { lat: pin.lat, lng: pin.lng });
     qc.invalidateQueries({ queryKey: ['catalog'] });
@@ -92,13 +103,14 @@ export default function MapPick() {
   }
 
   const unserviceable = !!result && !result.serviceable;
-  const canConfirm = !!result && !looking && (target === 'address' || result.serviceable);
+  // Address pins can be confirmed as soon as the pin is placed; browsing-area pins need a successful, serviceable lookup.
+  const canConfirm = target === 'address' ? !!pin : !!result && !looking && result.serviceable;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
       <Stack.Screen options={{ title: 'Pin your delivery location' }} />
       {start ? (
-        <MapPicker key={mapKey} lat={start.lat} lng={start.lng} onMove={(la, ln) => setPin({ lat: la, lng: ln })} style={{ flex: 1 }} />
+        <MapPicker key={mapKey} lat={start.lat} lng={start.lng} onMove={onMove} style={{ flex: 1 }} />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
           <ActivityIndicator color={colors.primary} />

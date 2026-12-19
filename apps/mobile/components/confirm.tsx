@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@sabjiilelo/theme';
+import { ToastHost } from './toast';
 
 interface Request {
   title: string;
@@ -107,6 +108,7 @@ export function ConfirmHost() {
           )}
         </Pressable>
       </Pressable>
+      <ToastHost />
     </Modal>
   );
 }

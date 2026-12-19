@@ -11,7 +11,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, PageLoader, 
 import { toast } from '../../components/toast';
 import { createPortal } from 'react-dom';
 import { AddressForm } from './AddressForm';
-import { payWithRazorpay } from './payment';
+import { payOnline } from './payment';
 
 export function useMockPayConfirm() {
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export function useMockPayConfirm() {
         </>
       }
     >
-      <p className="text-sm text-muted">Razorpay keys are not configured yet, so this simulates a successful UPI/card payment. Real checkout opens automatically once keys are added on the server.</p>
+      <p className="text-sm text-muted">Cashfree credentials are not configured on the server yet, so this simulates a successful UPI/card payment. Real checkout opens automatically once they are added.</p>
     </Modal>
   );
   return { confirm, modal };
@@ -97,7 +97,7 @@ export function CheckoutPage() {
     if (!addressId || !slot) return;
     setPlacing(true);
     try {
-      const { order, razorpay } = await api.me.placeOrder({
+      const { order, checkout } = await api.me.placeOrder({
         addressId,
         slotId: slot.slotId,
         slotDate: slot.date,
@@ -108,9 +108,9 @@ export function CheckoutPage() {
       });
       qc.invalidateQueries({ queryKey: ['me'] });
       qc.invalidateQueries({ queryKey: ['catalog'] });
-      if (razorpay) {
+      if (checkout) {
         try {
-          const paid = await payWithRazorpay(order.id, razorpay, mockPay.confirm);
+          const paid = await payOnline(order.id, checkout, mockPay.confirm);
           if (!paid) toast.info('Payment not completed. You can retry from your order within 15 minutes.');
         } catch (e) {
           toast.error((e as Error).message);

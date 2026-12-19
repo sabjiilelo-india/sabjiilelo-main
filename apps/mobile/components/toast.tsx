@@ -14,10 +14,12 @@ interface Item {
 }
 
 let next = 1;
-let show: ((t: Item) => void) | null = null;
+// Every mounted ToastHost registers here. Native modals (RN <Modal>, expo-router `modal` screens) draw above the
+// root host, so a host mounted inside a modal registers later and takes over: the topmost host shows the toast.
+const hosts: Array<(t: Item) => void> = [];
 
 function push(kind: Kind, title: string, description?: string) {
-  show?.({ id: next++, kind, title, description });
+  hosts[hosts.length - 1]?.({ id: next++, kind, title, description });
 }
 
 /** `toast('Saved')` for quick info, or `toast.success(title, description)` etc. */
@@ -49,7 +51,7 @@ export function ToastHost() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    show = (t) => {
+    const mine = (t: Item) => {
       clearTimeout(timer.current);
       setItem(t);
       if (t.kind === 'error') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
@@ -58,8 +60,11 @@ export function ToastHost() {
       Animated.spring(y, { toValue: 0, useNativeDriver: true, friction: 8 }).start();
       timer.current = setTimeout(hide, t.kind === 'error' ? 4500 : 2800);
     };
+    hosts.push(mine);
     return () => {
-      show = null;
+      clearTimeout(timer.current);
+      const i = hosts.indexOf(mine);
+      if (i >= 0) hosts.splice(i, 1);
     };
   }, []);
 

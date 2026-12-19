@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Switch, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,9 +26,24 @@ export default function Checkout() {
   const [placing, setPlacing] = useState(false);
 
   const usable = useMemo(() => (addresses.data ?? []).filter((a) => a.serviceable && a.areaId === area?.id), [addresses.data, area]);
+  // Saved addresses we can't deliver to from here; shown greyed out with the reason instead of vanishing.
+  const unusable = useMemo(() => (addresses.data ?? []).filter((a) => !usable.some((u) => u.id === a.id)), [addresses.data, usable]);
+  const knownIds = useRef<Set<string> | null>(null);
   useEffect(() => {
-    if (!addressId && usable.length) setAddressId((usable.find((a) => a.isDefault) ?? usable[0]!).id);
-  }, [usable, addressId]);
+    // Selection is empty or no longer valid: pick the default (or first) usable address.
+    if ((!addressId || !usable.some((a) => a.id === addressId)) && usable.length) {
+      setAddressId((usable.find((a) => a.isDefault) ?? usable[0]!).id);
+    } else if (addressId && !usable.some((a) => a.id === addressId)) {
+      setAddressId(null);
+    }
+    // An address added while we were on this screen (via "+ Add new") becomes the selection.
+    if (addresses.data) {
+      const ids = new Set(usable.map((a) => a.id));
+      const added = knownIds.current ? usable.find((a) => !knownIds.current!.has(a.id)) : undefined;
+      if (added) setAddressId(added.id);
+      knownIds.current = ids;
+    }
+  }, [usable, addressId, addresses.data]);
 
   const quote = useQuery({
     queryKey: qk.quote(addressId ?? '', coupon, mode, useCoins),
@@ -56,13 +71,13 @@ export default function Checkout() {
     if (!addressId || !slot) return;
     setPlacing(true);
     try {
-      const { order, razorpay } = await api.me.placeOrder({ addressId, slotId: slot.slotId, slotDate: slot.date, couponCode: coupon, paymentMode: mode, useCoins, channel: 'APP' });
+      const { order, checkout } = await api.me.placeOrder({ addressId, slotId: slot.slotId, slotDate: slot.date, couponCode: coupon, paymentMode: mode, useCoins, channel: 'APP' });
       qc.invalidateQueries({ queryKey: ['me'] });
       qc.invalidateQueries({ queryKey: ['catalog'] });
       router.dismissAll();
       router.navigate('/(customer)/orders');
       router.push(`/order/${order.id}?placed=1`);
-      if (razorpay) await startPayment(order.id, razorpay).then(() => qc.invalidateQueries({ queryKey: qk.myOrder(order.id) }));
+      if (checkout) await startPayment(order.id, checkout).then(() => qc.invalidateQueries({ queryKey: qk.myOrder(order.id) }));
     } catch (e) {
       toast((e as Error).message);
       quote.refetch();
@@ -96,7 +111,9 @@ export default function Checkout() {
             </Pressable>
           </Row>
           {!usable.length ? (
-            <T v="small">Add an address in {area?.name} to continue.</T>
+            <T v="small">
+              {unusable.length ? `None of your saved addresses can be delivered to from ${area?.name ?? 'this area'}. Add one in ${area?.name ?? 'your delivery area'} to continue.` : `Add an address in ${area?.name ?? 'your delivery area'} to continue.`}
+            </T>
           ) : (
             usable.map((a) => (
               <Pressable
@@ -114,6 +131,17 @@ export default function Checkout() {
               </Pressable>
             ))
           )}
+          {unusable.map((a) => (
+            <View key={a.id} style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: '#f6f2e8', marginTop: 6, opacity: 0.7 }}>
+              <T style={{ fontFamily: font.semibold, color: colors.ink }}>{a.label}</T>
+              <T v="small">
+                {a.line1}, {a.city} – {a.pincode}
+              </T>
+              <T v="tiny" style={{ color: colors.danger }}>
+                {a.serviceable ? `Not in ${area?.name ?? 'your selected area'}` : "We don't deliver to this pincode yet"}
+              </T>
+            </View>
+          ))}
         </Card>
 
         <Card style={{ marginTop: 12 }}>

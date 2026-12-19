@@ -7,7 +7,7 @@ import { gateway } from './services/payments';
 
 const app = createApp();
 const server = app.listen(env.PORT, () => {
-  logger.info(`Sabjii Le Lo API on :${env.PORT} (otp=${env.OTP_MODE}, payments=${gateway.isMock ? 'mock' : 'razorpay'})`);
+  logger.info(`Sabjii Le Lo API on :${env.PORT} (otp=${env.OTP_MODE}, payments=${gateway.isMock ? 'mock' : 'cashfree'})`);
   startJobs();
 });
 

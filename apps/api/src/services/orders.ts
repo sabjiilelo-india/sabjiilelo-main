@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import {
   canTransition,
@@ -20,7 +21,7 @@ import {
   type PlaceOrderInput,
   type PosOrderInput,
   type Quote,
-  type RazorpayCheckout,
+  type PaymentCheckout,
   type RefundSource,
   type Role,
 } from '@sabjiilelo/shared';
@@ -104,14 +105,17 @@ function etaFor(area: { lat: number | null; lng: number | null } | null | undefi
   return deliveryEta(haversineKm({ lat: area.lat, lng: area.lng }, { lat: to.lat, lng: to.lng }));
 }
 
-function checkoutFor(o: OrderFull): RazorpayCheckout | null {
+function checkoutFor(o: OrderFull): PaymentCheckout | null {
   if (o.status !== 'PAYMENT_PENDING') return null;
   const p = o.payments.find((x) => x.status === 'CREATED' && x.razorpayOrderId);
   if (!p) return null;
+  const session = (p.raw as { paymentSessionId?: string } | null)?.paymentSessionId;
+  if (!session) return null;
   return {
     mock: gateway.isMock,
-    keyId: gateway.keyId,
-    razorpayOrderId: p.razorpayOrderId!,
+    mode: gateway.mode,
+    gatewayOrderId: p.razorpayOrderId!,
+    paymentSessionId: session,
     amountPaise: p.amountPaise,
     currency: 'INR',
     name: 'Sabjii Le Lo',
@@ -170,7 +174,7 @@ export function toOrderDetail(o: OrderFull, viewer?: { id: string; role: Role })
     canCancel: isOwner && customerCanCancel(o),
     canRate: isOwner && delivered && !o.rating,
     canReportIssue: isOwner && delivered && !!o.deliveredAt && Date.now() - o.deliveredAt.getTime() < ISSUE_WINDOW_MS,
-    razorpay: isOwner ? checkoutFor(o) : null,
+    checkout: isOwner ? checkoutFor(o) : null,
   };
 }
 
@@ -412,8 +416,23 @@ export async function placeOrder(customer: { id: string; name: string | null; ph
 
   let payment: Prisma.PaymentGetPayload<object> | null = null;
   if (prepaid) {
-    const rp = await gateway.createOrder(order.totalPaise, order.orderNo);
-    payment = await prisma.payment.create({ data: { orderId: order.id, razorpayOrderId: rp.id, amountPaise: order.totalPaise } });
+    let gw;
+    try {
+      gw = await gateway.createOrder({
+        gatewayOrderId: `${order.id}_${crypto.randomBytes(3).toString('hex')}`,
+        amountPaise: order.totalPaise,
+        customerId: customer.id,
+        customerPhone: customer.phone,
+        customerName: customer.name,
+      });
+    } catch (err) {
+      // The payment service is down: release the stock and the slot now instead of leaving a stuck unpaid order.
+      await cancelOrder(order.id, SYSTEM, 'Payment service unavailable').catch((e) => logger.warn({ err: e }, 'could not cancel order after gateway failure'));
+      throw err;
+    }
+    payment = await prisma.payment.create({
+      data: { orderId: order.id, razorpayOrderId: gw.gatewayOrderId, amountPaise: order.totalPaise, raw: { paymentSessionId: gw.paymentSessionId } },
+    });
   } else {
     // Confirmation pushes are not part of the customer's wait.
     void notifyPlaced(order, slot.label).catch((err) => logger.warn({ err }, 'order notification failed'));
@@ -446,10 +465,14 @@ async function notifyOrderPlaced(orderId: string) {
   await notifyPlaced(o, o.slot?.label ?? null);
 }
 
-/** Idempotent: called by the client verify call and by the Razorpay webhook. */
-export async function markPaid(razorpayOrderId: string, razorpayPaymentId: string, raw?: unknown) {
+/** Idempotent: called by the verify call and by the Cashfree webhook. The amount paid must match the order. */
+export async function markPaid(razorpayOrderId: string, razorpayPaymentId: string, raw?: unknown, paidPaise?: number) {
   const payment = await prisma.payment.findUnique({ where: { razorpayOrderId } });
   if (!payment) throw notFound('Payment');
+  if (paidPaise !== undefined && paidPaise !== payment.amountPaise) {
+    logger.error({ razorpayOrderId, paidPaise, expected: payment.amountPaise }, 'payment amount mismatch, not marking paid');
+    throw new AppError(409, 'AMOUNT_MISMATCH', 'The amount paid does not match this order. Please contact support.');
+  }
   const changed = await prisma.$transaction(async (tx) => {
     const p = await tx.payment.updateMany({
       where: { id: payment.id, status: { not: 'CAPTURED' } },
@@ -514,7 +537,7 @@ export async function processApprovedRefunds(orderId: string) {
       let razorpayRefundId: string | null = null;
       if (o.paymentMode === 'RAZORPAY') {
         if (!captured) continue;
-        razorpayRefundId = (await gateway.refund(captured.razorpayPaymentId!, r.amountPaise, { orderNo: o.orderNo, refundId: r.id })).id;
+        razorpayRefundId = (await gateway.refund(captured.razorpayOrderId!, r.amountPaise, r.id, `Refund for ${o.orderNo}`)).id;
       }
       await prisma.refund.update({ where: { id: r.id }, data: { status: 'PROCESSED', processedAt: new Date(), razorpayRefundId } });
       await notify([o.customerId], {

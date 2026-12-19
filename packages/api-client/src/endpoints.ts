@@ -123,8 +123,8 @@ export function createEndpoints(http: Http) {
 
     payments: {
       verify: (body: In<typeof S.verifyPaymentSchema>) => http.post<OrderDetail>('/payments/verify', body),
-      mockCheckout: (razorpayOrderId: string) =>
-        http.post<{ razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }>('/payments/mock-checkout', { razorpayOrderId }),
+      mockCheckout: (gatewayOrderId: string) =>
+        http.post<{ gatewayOrderId: string; paymentId: string; signature: string }>('/payments/mock-checkout', { gatewayOrderId }),
     },
 
     superadmin: {

@@ -43,6 +43,13 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
   }
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  const [triedSave, setTriedSave] = useState(false);
+  const nameError = triedSave && form.name.trim().length < 2;
+  function submit() {
+    setTriedSave(true);
+    if (form.name.trim().length < 2) return toast.error('Receiver name is required', 'Enter the name of the person who will receive the order');
+    save.mutate();
+  }
   const save = useMutation({
     mutationFn: () => (address ? api.me.updateAddress(address.id, { ...form, ...coords }) : api.me.createAddress({ ...form, ...coords })),
     onSuccess: (a) => {
@@ -83,7 +90,7 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={save.isPending} onClick={() => save.mutate()}>
+          <Button loading={save.isPending} onClick={submit}>
             Save address
           </Button>
         </>
@@ -109,8 +116,9 @@ export function AddressForm({ open, onClose, address, onSaved }: { open: boolean
             </button>
           ))}
         </div>
-        <Field label="Receiver name">
-          <Input value={form.name} onChange={set('name')} />
+        <Field label="Receiver name *">
+          <Input value={form.name} onChange={set('name')} placeholder="Name of the person receiving the order" aria-invalid={nameError} required />
+          {nameError && <p className="mt-1 text-xs text-danger">Receiver name is required</p>}
         </Field>
         <Field label="Phone">
           <Input inputMode="numeric" maxLength={10} value={form.phone} onChange={set('phone')} />

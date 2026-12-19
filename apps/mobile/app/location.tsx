@@ -8,7 +8,7 @@ import { api } from '../lib/api';
 import { GeoError, locateMe } from '../lib/geo';
 import { useShop } from '../lib/shop';
 import { Button, Divider, Input, Screen, T, colors, font } from '../components/ui';
-import { toast } from '../components/toast';
+import { ToastHost, toast } from '../components/toast';
 
 export default function Location() {
   const { first } = useLocalSearchParams<{ first?: string }>();
@@ -64,6 +64,7 @@ export default function Location() {
   }
 
   return (
+    <>
     <Screen edges={first ? ['top'] : []}>
       <Stack.Screen options={{ headerShown: !first }} />
       <View style={{ alignItems: 'center', marginTop: 16 }}>
@@ -94,5 +95,7 @@ export default function Location() {
         Now delivering in {SERVICE_CITIES_TEXT}
       </T>
     </Screen>
+    <ToastHost />
+    </>
   );
 }

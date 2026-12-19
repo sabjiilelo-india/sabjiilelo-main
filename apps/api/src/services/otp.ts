@@ -30,12 +30,16 @@ const provider = env.OTP_MODE === 'msg91' ? msg91Provider : fixedProvider;
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-const MAX_REQUESTS_PER_15_MIN = 5;
+const OTP_REQUEST_WINDOW_MS = 5 * 60 * 1000;
+const MAX_REQUESTS_PER_WINDOW = 5;
 
 export async function requestOtp(phone: string) {
-  const since = new Date(Date.now() - 15 * 60 * 1000);
-  const recent = await prisma.otpCode.count({ where: { phone, createdAt: { gte: since } } });
-  if (recent >= MAX_REQUESTS_PER_15_MIN) throw tooMany('Too many OTP requests. Try again in a few minutes.');
+  const since = new Date(Date.now() - OTP_REQUEST_WINDOW_MS);
+  // Fixed-code mode sends no SMS, so there is no cost or abuse to guard against: skip the per-phone cap.
+  if (env.OTP_MODE !== 'fixed') {
+    const recent = await prisma.otpCode.count({ where: { phone, createdAt: { gte: since } } });
+    if (recent >= MAX_REQUESTS_PER_WINDOW) throw tooMany('Too many OTP requests. Try again in a few minutes.');
+  }
 
   const code = provider.generate();
   await prisma.otpCode.create({

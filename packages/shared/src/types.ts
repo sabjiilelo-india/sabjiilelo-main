@@ -363,13 +363,16 @@ export interface OrderDetail extends OrderSummary {
   canCancel: boolean;
   canRate: boolean;
   canReportIssue: boolean;
-  razorpay: RazorpayCheckout | null;
+  checkout: PaymentCheckout | null;
 }
 
-export interface RazorpayCheckout {
+/** What the app or website needs to open Cashfree Checkout for an unpaid order. */
+export interface PaymentCheckout {
   mock: boolean;
-  keyId: string;
-  razorpayOrderId: string;
+  /** Cashfree checkout environment; 'mock' when the server has no Cashfree credentials. */
+  mode: 'sandbox' | 'production' | 'mock';
+  gatewayOrderId: string;
+  paymentSessionId: string;
   amountPaise: number;
   currency: 'INR';
   name: string;
@@ -379,7 +382,7 @@ export interface RazorpayCheckout {
 
 export interface PlaceOrderResponse {
   order: OrderDetail;
-  razorpay: RazorpayCheckout | null;
+  checkout: PaymentCheckout | null;
 }
 
 export interface IssueReport {

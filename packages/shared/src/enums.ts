@@ -28,6 +28,7 @@ export type OrderStatus = keyof typeof OrderStatus;
 export const OrderChannel = values('APP', 'WEB', 'POS');
 export type OrderChannel = keyof typeof OrderChannel;
 
+/** RAZORPAY means "paid online through the payment gateway" (now Cashfree). The name is kept so existing orders stay valid. */
 export const PaymentMode = values('RAZORPAY', 'COD', 'CASH', 'UPI');
 export type PaymentMode = keyof typeof PaymentMode;
 

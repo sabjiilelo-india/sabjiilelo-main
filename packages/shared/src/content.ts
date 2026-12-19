@@ -1,9 +1,9 @@
 /** Customer-facing content shared by web and mobile: support contacts, FAQs and policies. */
 
 export const SUPPORT = {
-  phone: '+91 90000 00000',
-  phoneHref: 'tel:+919000000000',
-  whatsapp: '919000000000',
+  phone: '+91 73899 45999',
+  phoneHref: 'tel:+917389945999',
+  whatsapp: '917389945999',
   email: 'sabjiilelo@gmail.com',
   hours: 'Every day, 6 AM – 9 PM',
   companyName: 'Sabjii Le Lo',
@@ -71,7 +71,7 @@ export const FAQ_SECTIONS: { title: string; icon: string; items: Faq[] }[] = [
     items: [
       {
         q: 'Which payment methods are accepted?',
-        a: 'UPI, cards and netbanking through Razorpay, or cash on delivery.',
+        a: 'UPI, cards and netbanking through Cashfree, or cash on delivery.',
       },
       {
         q: 'How long do refunds take?',

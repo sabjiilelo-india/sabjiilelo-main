@@ -46,7 +46,15 @@ catalogRouter.get('/serviceability', async (req, res) => {
 });
 
 // GPS position -> pincode -> delivery area. Rate limited because it calls a free public geocoder.
-const locateLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
+// The map picker calls /locate on every pin move, so this must allow bursts. JSON body so the app shows a real message.
+const locateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) =>
+    res.status(429).json({ error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests. Please try again in a moment.' } }),
+});
 function coord(req: Request, name: string, min: number, max: number) {
   const raw = q(req, name);
   const n = raw === undefined ? NaN : Number(raw);
