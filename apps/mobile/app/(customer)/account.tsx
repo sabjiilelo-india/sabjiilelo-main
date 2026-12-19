@@ -10,14 +10,14 @@ import { useAuth } from '../../lib/auth';
 import { useShop } from '../../lib/shop';
 import { MenuGroup, MenuRow, SupportGroup, useConfirmLogout } from '../../components/AccountMenu';
 import { LinearGradientFallback } from '../../components/Hero';
-import { CoinChip, Row, Screen, T, colors, font } from '../../components/ui';
+import { BellIcon, CoinChip, Row, StreakChip, Screen, T, colors, font } from '../../components/ui';
 import { useCoins } from '../../lib/coins';
 
 export default function Account() {
   const { user } = useAuth();
   const { area, pincode } = useShop();
   const logout = useConfirmLogout();
-  const { balance } = useCoins();
+  const { balance, streak, streakLit } = useCoins();
   const orders = useQuery({ queryKey: [...qk.myOrders, 1], queryFn: () => api.me.orders(1) });
   const unread = useQuery({ queryKey: qk.notifications, queryFn: () => api.notifications.list() });
   const since = user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '–';
@@ -44,9 +44,10 @@ export default function Account() {
             <Ionicons name="create-outline" size={20} color="#fff" />
           </Pressable>
         </Row>
-        <View style={{ marginTop: 14 }}>
+        <Row style={{ marginTop: 14, gap: 14 }}>
           <CoinChip light coins={balance} onPress={() => router.push('/coins')} />
-        </View>
+          <StreakChip days={streak} lit={streakLit} onPress={() => router.push('/coins')} />
+        </Row>
         <Row style={{ gap: 10, marginTop: 12 }}>
           {[
             { v: String(orders.data?.total ?? '–'), l: 'Orders' },
@@ -66,11 +67,11 @@ export default function Account() {
           { icon: 'receipt-outline' as const, label: 'Orders', to: '/(customer)/orders' as const },
           { icon: 'logo-bitcoin' as const, label: 'Coins', to: '/coins' as const },
           { icon: 'location-outline' as const, label: 'Addresses', to: '/addresses' as const },
-          { icon: 'notifications-outline' as const, label: 'Alerts', to: '/notifications' as const, badge: unread.data?.unread },
+          { icon: 'bell' as const, label: 'Alerts', to: '/notifications' as const, badge: unread.data?.unread },
         ].map((t) => (
           <Pressable key={t.label} onPress={() => router.push(t.to)} style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? colors.cream : '#fff', borderRadius: 18, paddingVertical: 14, alignItems: 'center', borderWidth: 1, borderColor: '#efe8d8' })}>
             <View>
-              <Ionicons name={t.icon} size={24} color={colors.primary} />
+              {t.icon === 'bell' ? <BellIcon size={28} /> : <Ionicons name={t.icon} size={24} color={colors.primary} />}
               {!!t.badge && <View style={{ position: 'absolute', top: -2, right: -6, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 2, borderColor: '#fff' }} />}
             </View>
             <T style={{ fontFamily: font.medium, color: colors.ink, marginTop: 6, fontSize: 13 }}>{t.label}</T>

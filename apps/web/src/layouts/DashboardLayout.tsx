@@ -1,8 +1,8 @@
 import { useEffect, useState, type ComponentType } from 'react';
+import { BellIcon } from '../components/BellIcon';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Banknote,
-  Bell,
   Boxes,
   ClipboardList,
   FileBarChart,
@@ -195,7 +195,7 @@ export function DashboardLayout() {
         <div className="ml-auto flex items-center gap-1">
           {user.role !== 'SUPERADMIN' && (
             <Link to="/dashboard/notifications" className="relative rounded-xl p-2 hover:bg-beige/70" aria-label="Notifications">
-              <Bell size={20} />
+              <BellIcon size={24} />
               {!!notes.data?.unread && (
                 <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] text-white">{notes.data.unread}</span>
               )}

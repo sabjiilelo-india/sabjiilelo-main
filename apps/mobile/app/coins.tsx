@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
 import { COIN_EXPIRY_DAYS, COIN_MAX_REDEEM_PERCENT, STREAK_CYCLE_DAYS, STREAK_DAY_COINS, STREAK_WEEK_COINS, type CoinTxn } from '@sabjiilelo/shared';
 import { api } from '../lib/api';
-import { Button, Card, Empty, Input, Row, Screen, Skeleton, T, colors, font } from '../components/ui';
+import { Button, Card, CoinIcon, Empty, Input, Row, Screen, Skeleton, T, colors, font } from '../components/ui';
 import { toast } from '../components/toast';
 import { LinearGradientFallback } from '../components/Hero';
 
@@ -54,7 +54,7 @@ export default function Coins() {
             <T v="tiny" style={{ color: '#fff', fontFamily: font.semibold }}>{lvl.emoji} {lvl.name} member</T>
           </View>
         )}
-        <T style={{ fontSize: 40 }}>🪙</T>
+        <CoinIcon size={72} />
         {q.isLoading ? (
           <Skeleton width={120} height={56} style={{ marginVertical: 6 }} />
         ) : (
@@ -90,7 +90,7 @@ export default function Coins() {
                   key={day}
                   style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: done ? '#f5b021' : big ? '#fff3d6' : colors.cream, borderWidth: big && !done ? 1 : 0, borderColor: '#f5b021' }}
                 >
-                  <Ionicons name={done ? 'checkmark' : big ? 'gift' : 'logo-bitcoin'} size={16} color={done ? '#fff' : big ? '#8a5a00' : colors.muted} />
+                  {done ? <Ionicons name="checkmark" size={16} color="#fff" /> : big ? <Ionicons name="gift" size={16} color="#8a5a00" /> : <CoinIcon size={18} />}
                   <T v="tiny" style={{ color: done ? '#fff' : big ? '#8a5a00' : colors.muted, fontFamily: font.semibold }}>
                     {big ? STREAK_WEEK_COINS : `+${STREAK_DAY_COINS}`}
                   </T>

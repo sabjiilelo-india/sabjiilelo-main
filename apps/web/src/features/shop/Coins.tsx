@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Check, Clock, Coins, Copy, Flame, Gift, RotateCcw, Share2, Sparkles, Timer } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, Clock, Copy, Flame, Gift, RotateCcw, Share2, Sparkles, Timer } from 'lucide-react';
 import { qk } from '@sabjiilelo/api-client';
 import { COIN_EXPIRY_DAYS, COIN_LEVELS, COIN_MAX_REDEEM_PERCENT, STREAK_CYCLE_DAYS, STREAK_DAY_COINS, STREAK_WEEK_COINS } from '@sabjiilelo/shared';
 import { api } from '../../lib/api';
 import { Button, Card, EmptyState, ErrorState, Input, Skeleton } from '../../components/ui';
 import { toast } from '../../components/toast';
+import { CoinIcon } from '../../components/CoinIcon';
 import { AccountShell } from './Account';
 
 const TYPE_UI = {
@@ -57,7 +58,7 @@ export function CoinsPage() {
     <AccountShell title="Sabjii Coins">
       <div className="max-w-xl space-y-4">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-amber-400 to-accent p-6 text-white shadow-card">
-          <Coins size={130} className="absolute -right-6 -top-6 opacity-20" />
+          <CoinIcon size={150} className="absolute -right-6 -top-6 opacity-30" />
           <div className="relative">
             <div className="flex items-center justify-between text-sm font-medium text-white/90">
               <span>Your coins</span>
@@ -92,7 +93,7 @@ export function CoinsPage() {
                 const big = day === STREAK_CYCLE_DAYS;
                 return (
                   <div key={day} className={`flex flex-col items-center rounded-xl py-2 text-[11px] font-semibold ${done ? 'bg-amber-400 text-white' : big ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-300' : 'bg-cream text-muted'}`}>
-                    {done ? <Check size={16} /> : big ? <Gift size={16} /> : <Coins size={16} />}
+                    {done ? <Check size={16} /> : big ? <Gift size={16} /> : <CoinIcon size={20} />}
                     <span className="mt-0.5">{big ? STREAK_WEEK_COINS : `+${STREAK_DAY_COINS}`}</span>
                   </div>
                 );

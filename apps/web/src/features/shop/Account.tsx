@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { BellIcon } from '../../components/BellIcon';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Bell,
   ChevronLeft,
   Coins,
   ChevronRight,
@@ -35,7 +35,7 @@ const MENU = [
   { to: '/orders', label: 'My orders', icon: Package, hint: 'Track, reorder, invoices' },
   { to: '/account/coins', label: 'Sabjii Coins', icon: Coins, hint: 'Earn on orders, spend at checkout' },
   { to: '/account/addresses', label: 'Saved addresses', icon: MapPin, hint: 'Home, work & more' },
-  { to: '/notifications', label: 'Notifications', icon: Bell, hint: 'Order updates' },
+  { to: '/notifications', label: 'Notifications', icon: BellIcon, hint: 'Order updates' },
   { to: '/account/settings', label: 'Settings', icon: Settings, hint: 'Alerts, account' },
   { to: '/help', label: 'Help & support', icon: HelpCircle, hint: 'FAQs, call, WhatsApp' },
   { to: '/terms', label: 'Terms & conditions', icon: FileText },
@@ -543,7 +543,7 @@ export function NotificationsPage() {
             const body = (
               <div className={clsx('flex gap-3 p-4 transition', n.readAt ? 'hover:bg-cream/50' : 'bg-mint/60 hover:bg-mint')}>
                 <span className={clsx('mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', n.readAt ? 'bg-cream text-muted' : 'bg-primary text-white')}>
-                  <Bell size={16} />
+                  <BellIcon size={20} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-ink">{n.title}</div>

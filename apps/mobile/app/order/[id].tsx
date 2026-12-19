@@ -19,7 +19,7 @@ import {
 } from '@sabjiilelo/shared';
 import { api, tokenStore } from '../../lib/api';
 import { startPayment } from '../../lib/payment';
-import { Badge, Button, Card, Chip, Divider, Empty, ProduceImage, Row, Screen, Skeleton, StatusBadge, T, colors, font } from '../../components/ui';
+import { Badge, Button, Card, Chip, CoinIcon, Divider, Empty, ProduceImage, Row, Screen, Skeleton, StatusBadge, T, colors, font } from '../../components/ui';
 import { PhotoPicker } from '../../components/PhotoPicker';
 import { OrderTracker } from '../../components/OrderTracker';
 import { ToastHost, toast } from '../../components/toast';
@@ -179,7 +179,7 @@ export default function OrderScreen() {
 
       {o.coinsEarned > 0 && (
         <Card style={{ marginTop: 12, backgroundColor: '#fff8e6', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <T style={{ fontSize: 28 }}>🪙</T>
+          <CoinIcon size={36} />
           <T style={{ flex: 1, color: colors.ink }}>
             You earned <T style={{ fontFamily: font.bold, color: '#8a5a00' }}>{o.coinsEarned} Sabjii Coins</T> on this order. Use them on your next one!
           </T>

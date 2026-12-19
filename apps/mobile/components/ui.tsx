@@ -242,26 +242,67 @@ export function SkeletonList({ count = 4, height = 76 }: { count?: number; heigh
   );
 }
 
-/** Small Sabjii Coins balance pill. */
-export function CoinChip({ coins, onPress, light }: { coins: number; onPress?: () => void; light?: boolean }) {
+/** The Sabjii coin artwork. */
+export function CoinIcon({ size = 24 }: { size?: number }) {
+  return <Image source={require('../assets/coin.webp')} style={{ width: size, height: size }} contentFit="contain" />;
+}
+
+/** A number with a solid dark outline (copies offset in 8 directions under the white text), so it stays readable on any artwork. */
+function OutlinedCount({ children, outline }: { children: string | number; outline: string }) {
+  const base = { fontFamily: font.bold, fontSize: 13, lineHeight: 16, textAlign: 'center' as const };
+  const d = 1.2;
+  const offsets = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
+  return (
+    <View style={{ position: 'absolute', bottom: -3, left: -8, right: -8, alignItems: 'center' }} pointerEvents="none">
+      {offsets.map(([x, y], i) => (
+        <Text key={i} style={[base, { position: 'absolute', color: outline, transform: [{ translateX: x! }, { translateY: y! }] }]}>
+          {children}
+        </Text>
+      ))}
+      <Text style={[base, { color: '#fff' }]}>{children}</Text>
+    </View>
+  );
+}
+
+/** The notification bell artwork. */
+export function BellIcon({ size = 26 }: { size?: number }) {
+  return <Image source={require('../assets/bell.webp')} style={{ width: size, height: size }} contentFit="contain" />;
+}
+
+/** The streak flame artwork. */
+export function StreakIcon({ size = 24 }: { size?: number }) {
+  return <Image source={require('../assets/streak.webp')} style={{ width: size, height: size }} contentFit="contain" />;
+}
+
+/** Daily streak: a flame the size of the bell icon, with the day count over its lower edge. Dim until today's coins are collected. */
+export function StreakChip({ days, lit, onPress }: { days: number; lit?: boolean; onPress?: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        alignSelf: 'flex-start',
-        backgroundColor: light ? 'rgba(255,255,255,0.18)' : '#fff3d6',
-        borderRadius: 999,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        opacity: pressed ? 0.8 : 1,
-      })}
+      accessibilityLabel={`${days} day streak`}
+      style={({ pressed }) => ({ alignSelf: 'flex-start', alignItems: 'center', width: 30, height: 34, opacity: pressed ? 0.8 : 1 })}
     >
-      <Text style={{ fontSize: 14 }}>🪙</Text>
-      <Text style={{ fontFamily: font.semibold, fontSize: 13, color: light ? '#fff' : '#8a5a00' }}>{coins} coins</Text>
+      <View style={{ opacity: lit ? 1 : 0.55 }}>
+        <StreakIcon size={24} />
+      </View>
+      <OutlinedCount outline="#7a1f00">{days}</OutlinedCount>
+    </Pressable>
+  );
+}
+
+/** Sabjii Coins balance: a coin the size of the bell icon, with its count over the coin's lower edge. */
+export function CoinChip({ coins, onPress, light }: { coins: number; onPress?: () => void; light?: boolean }) {
+  const label = coins > 9999 ? `${Math.floor(coins / 1000)}k` : String(coins);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityLabel={`${coins} Sabjii Coins`}
+      style={({ pressed }) => ({ alignSelf: 'flex-start', alignItems: 'center', width: 30, height: 34, opacity: pressed ? 0.8 : 1 })}
+    >
+      <CoinIcon size={24} />
+      <OutlinedCount outline="#5a3a00">{label}</OutlinedCount>
     </Pressable>
   );
 }

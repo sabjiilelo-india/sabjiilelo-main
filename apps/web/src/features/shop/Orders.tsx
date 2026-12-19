@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bike, Check, CheckCircle2, ChevronRight, Clock, Coins, Download, Home, PackageOpen, PartyPopper, Receipt, RefreshCw, ShoppingBag, Star, ThumbsUp } from 'lucide-react';
+import { Bike, Check, CheckCircle2, ChevronRight, Clock, Download, Home, PackageOpen, PartyPopper, Receipt, RefreshCw, ShoppingBag, Star, ThumbsUp } from 'lucide-react';
+import { CoinIcon } from '../../components/CoinIcon';
 import clsx from 'clsx';
 import { qk } from '@sabjiilelo/api-client';
 import {
@@ -263,7 +264,7 @@ export function OrderDetailPage() {
           </div>
           {o.coinsEarned > 0 && (
             <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <Coins size={14} /> You earned <b>{o.coinsEarned} Sabjii Coins</b> on this order.
+              <CoinIcon size={18} /> You earned <b>{o.coinsEarned} Sabjii Coins</b> on this order.
             </p>
           )}
         </div>

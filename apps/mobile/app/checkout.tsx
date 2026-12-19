@@ -8,7 +8,7 @@ import { COD_FEE_PAISE, formatDateLabel, formatEta, formatINR, formatTime12, typ
 import { api } from '../lib/api';
 import { useShop } from '../lib/shop';
 import { startPayment } from '../lib/payment';
-import { Badge, Button, Card, Divider, Row, Screen, Skeleton, T, colors, font } from '../components/ui';
+import { Badge, Button, Card, CoinIcon, Divider, Row, Screen, Skeleton, T, colors, font } from '../components/ui';
 import { toast } from '../components/toast';
 import { BusyOverlay } from '../components/BusyOverlay';
 
@@ -239,7 +239,7 @@ export default function Checkout() {
         {q && q.coinBalance > 0 && (
           <Card style={{ marginTop: 12, backgroundColor: '#fff8e6' }}>
             <Row style={{ gap: 10 }}>
-              <T style={{ fontSize: 26 }}>🪙</T>
+              <CoinIcon size={34} />
               <View style={{ flex: 1 }}>
                 <T style={{ fontFamily: font.semibold, color: colors.ink }}>Use Sabjii Coins</T>
                 <T v="small">

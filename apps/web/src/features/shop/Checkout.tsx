@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banknote, CheckCircle2, Clock, Coins, CreditCard, MapPin, PackageOpen, Plus, Tag } from 'lucide-react';
+import { Banknote, CheckCircle2, Clock, CreditCard, MapPin, PackageOpen, Plus, Tag } from 'lucide-react';
+import { CoinIcon } from '../../components/CoinIcon';
 import clsx from 'clsx';
 import { qk } from '@sabjiilelo/api-client';
 import { COD_FEE_PAISE, formatDateLabel, formatEta, formatINR, formatTime12, type SlotOption } from '@sabjiilelo/shared';
@@ -280,7 +281,7 @@ export function CheckoutPage() {
           <Card className="p-5">
             <label className="flex cursor-pointer items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-                <Coins size={20} />
+                <CoinIcon size={28} />
               </span>
               <span className="flex-1">
                 <span className="block text-sm font-semibold text-ink">Use Sabjii Coins</span>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, Home, LayoutDashboard, LayoutGrid, MapPin, Mail, MessageCircle, Package, Phone, Search, ShoppingBag, User } from 'lucide-react';
+import { BellIcon } from '../components/BellIcon';
+import { ChevronDown, Home, LayoutDashboard, LayoutGrid, MapPin, Mail, MessageCircle, Package, Phone, Search, ShoppingBag, User } from 'lucide-react';
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
@@ -70,7 +71,7 @@ export function ShopLayout() {
             {isCustomer && <CoinChip />}
             {isCustomer && (
               <Link to="/notifications" className="relative rounded-xl p-2.5 text-ink transition hover:bg-white/70" aria-label="Notifications">
-                <Bell size={20} />
+                <BellIcon size={26} />
                 {!!unread.data?.unread && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-cream bg-accent" />}
               </Link>
             )}

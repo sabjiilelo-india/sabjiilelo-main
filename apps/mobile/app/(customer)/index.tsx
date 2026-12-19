@@ -12,7 +12,7 @@ import { useAuth } from '../../lib/auth';
 import { useCoins } from '../../lib/coins';
 import { CartBar } from '../../components/CartBar';
 import { ProductGrid } from '../../components/ProductCard';
-import { Card, CoinChip, Empty, Row, Screen, Skeleton, SkeletonGrid, T, colors, font } from '../../components/ui';
+import { BellIcon, Card, CoinChip, CoinIcon, StreakChip, Empty, Row, Screen, Skeleton, SkeletonGrid, T, colors, font } from '../../components/ui';
 
 const CATEGORY_ICON: Record<string, string> = {
   'Fresh Vegetables': '🥕',
@@ -26,7 +26,7 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const { area, pincode } = useShop();
   const { user } = useAuth();
-  const { balance } = useCoins();
+  const { balance, streak, streakLit } = useCoins();
   const q = useQuery({ queryKey: qk.catalogHome(area?.id ?? ''), queryFn: () => api.catalog.home(area!.id), enabled: !!area });
   const [slide, setSlide] = useState(0);
   const bannerRef = useRef<ScrollViewInstance>(null);
@@ -61,8 +61,9 @@ export default function Home() {
           </Pressable>
           <Row style={{ gap: 12 }}>
             <CoinChip coins={balance} onPress={() => router.push('/coins')} />
+            <StreakChip days={streak} lit={streakLit} onPress={() => router.push('/coins')} />
             <Pressable onPress={() => router.push('/notifications')} hitSlop={10}>
-              <Ionicons name="notifications-outline" size={24} color={colors.ink} />
+              <BellIcon size={28} />
             </Pressable>
           </Row>
         </Row>
@@ -118,7 +119,7 @@ export default function Home() {
             {/* Sabjii Coins banner */}
             <Pressable onPress={() => router.push('/coins')} style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1, marginBottom: 18 })}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff3d6', borderRadius: 20, padding: 14, borderWidth: 1, borderColor: '#f3dfa8' }}>
-                <T style={{ fontSize: 34 }}>🪙</T>
+                <CoinIcon size={44} />
                 <View style={{ flex: 1 }}>
                   <T style={{ fontFamily: font.bold, color: '#6b4500', fontSize: 15 }}>Earn Sabjii Coins on every order</T>
                   <T style={{ color: '#8a5a00', fontSize: 12.5 }}>{balance > 0 ? `You have ${balance} coins to spend (₹${(balance / 10).toFixed(balance % 10 ? 1 : 0)} off) · collect daily coins` : 'Daily coins · levels · refer friends · up to 4% back'}</T>

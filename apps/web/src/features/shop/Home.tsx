@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Clock, Coins, PackageOpen, ShieldCheck, Sparkles, Truck } from 'lucide-react';
+import { ChevronRight, Clock, PackageOpen, ShieldCheck, Sparkles, Truck } from 'lucide-react';
+import { CoinIcon } from '../../components/CoinIcon';
 import { qk } from '@sabjiilelo/api-client';
 import { formatDateLabel, formatINR, produceEmoji, type Category } from '@sabjiilelo/shared';
 import { api } from '../../lib/api';
@@ -107,10 +108,10 @@ export function Home() {
       {/* Sabjii Coins */}
       <Link to={user ? '/account/coins' : '/login?next=/account/coins'} className="group flex items-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-r from-amber-100 via-amber-50 to-cream p-4 ring-1 ring-amber-200/70 transition hover:shadow-card sm:p-5">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-white shadow-sm transition group-hover:rotate-12">
-          <Coins size={26} />
+          <CoinIcon size={40} />
         </span>
         <span className="flex-1">
-          <span className="block font-semibold text-ink">Earn Sabjii Coins on every order 🪙</span>
+          <span className="block font-semibold text-ink">Earn Sabjii Coins on every order </span>
           <span className="text-sm text-body/80">Collect daily coins, climb levels and refer friends. Get up to 4% back on every order · 10 coins = ₹1 off.</span>
         </span>
         <ChevronRight className="shrink-0 text-amber-700" />
