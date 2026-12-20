@@ -25,7 +25,7 @@ export function mapPickerHtml({ lat, lng, zoom = 17 }: MapPickerOptions): string
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <style>
   html, body, #map { height: 100%; margin: 0; padding: 0; background: #eef3ea; }
   #pin { position: absolute; left: 50%; top: 50%; width: 36px; height: 48px; margin: -46px 0 0 -18px; z-index: 1000; pointer-events: none; transition: transform .15s ease; }
@@ -42,7 +42,7 @@ export function mapPickerHtml({ lat, lng, zoom = 17 }: MapPickerOptions): string
   <circle cx="18" cy="18" r="7" fill="#fff"/>
 </svg>
 <div id="err">The map could not load. Check your internet connection, or enter your pincode instead.</div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 (function () {
   var start = ${start};

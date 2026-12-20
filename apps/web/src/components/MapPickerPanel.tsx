@@ -98,7 +98,9 @@ export function MapPickerPanel({
     <div className="w-full space-y-3 text-left">
       <div className="relative h-72 overflow-hidden rounded-2xl border border-line bg-cream sm:h-80">
         {start ? (
-          <iframe key={mapKey} ref={frame} title="Pick your delivery location" srcDoc={html} sandbox="allow-scripts" className="h-full w-full border-0" />
+          // allow-same-origin so tile requests carry a Referer: OpenStreetMap blocks requests without one (403).
+          // The page is our own, and its only outside script (Leaflet) is pinned by an integrity hash.
+          <iframe key={mapKey} ref={frame} title="Pick your delivery location" srcDoc={html} sandbox="allow-scripts allow-same-origin" referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full border-0" />
         ) : (
           <div className="flex h-full items-center justify-center gap-2 text-sm text-muted">
             <Loader2 size={16} className="animate-spin" /> Finding your location…
