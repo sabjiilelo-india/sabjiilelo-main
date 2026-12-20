@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { qk } from '@sabjiilelo/api-client';
 import { router } from 'expo-router';
+import * as Push from 'expo-notifications';
 import { appPathFor, notificationTarget } from '@sabjiilelo/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -19,10 +20,15 @@ export default function Notifications() {
     queryKey: [...qk.notifications, 'all'],
     queryFn: ({ pageParam }) => api.notifications.list(pageParam),
     initialPageParam: 1,
+    refetchOnMount: 'always',
     getNextPageParam: (last) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
   });
   const items = q.data?.pages.flatMap((p) => p.data) ?? [];
   const unread = q.data?.pages[0]?.unread ?? 0;
+  // Also clear the phone's tray, which is what drives the count on the app icon.
+  useEffect(() => {
+    Push.dismissAllNotificationsAsync().catch(() => undefined);
+  }, [unread]);
   useEffect(() => {
     if (unread) api.notifications.markRead().then(() => qc.invalidateQueries({ queryKey: qk.notifications }));
   }, [unread, qc]);

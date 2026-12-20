@@ -345,7 +345,7 @@ export function OrderDetailPage() {
         )}
       </div>
 
-      <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} order={o} onDone={refresh} />
+      <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} order={o} onDone={(x) => (refresh(x), qc.invalidateQueries({ queryKey: qk.myOrders }))} />
       {issueOpen && <IssueModal onClose={() => setIssueOpen(false)} order={o} onDone={refresh} />}
       {mockPay.modal}
     </div>

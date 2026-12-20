@@ -74,7 +74,7 @@ riderRouter.get('/cash', async (req, res) => {
   const [row, deliveredCount] = await Promise.all([
     prisma.riderCashDay.findUnique({ where: { riderId_date: { riderId: me(req).sub, date: d } } }),
     prisma.order.count({
-      where: { riderId: me(req).sub, status: { in: ['DELIVERED', 'PARTIALLY_DELIVERED'] }, deliveredAt: { gte: new Date(d.getTime() - 330 * 60_000) } },
+      where: { riderId: me(req).sub, status: { in: ['DELIVERED', 'PARTIALLY_DELIVERED'] }, deliveredAt: { gte: dayStartIST(date), lt: new Date(dayStartIST(date).getTime() + 24 * 3600_000) } },
     }),
   ]);
   const out: RiderCashSummary = {

@@ -15,7 +15,7 @@ export default function SuperAdmin({ page }: { page: 'overview' | 'areas' | 'adm
 }
 
 function Overview() {
-  const q = useQuery({ queryKey: qk.overview, queryFn: api.superadmin.overview, refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: qk.overview, queryFn: api.superadmin.overview, refetchInterval: 60_000, refetchOnMount: 'always' });
   if (q.isLoading || !q.data) return <PageLoader />;
   const totals = q.data.areas.reduce((s, a) => ({ orders: s.orders + a.todayOrders, revenue: s.revenue + a.todayRevenuePaise, staff: s.staff + a.staffCount }), { orders: 0, revenue: 0, staff: 0 });
   return (

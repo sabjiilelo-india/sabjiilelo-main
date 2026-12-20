@@ -34,7 +34,7 @@ function Kpi({ to, label, value, hint, icon, tone = 'green' }: { to: string; lab
 export function Dashboard() {
   const { user } = useAuth();
   const [date, setDate] = useState(todayIST());
-  const q = useQuery({ queryKey: qk.dashboard(date), queryFn: () => api.reports.dashboard(date), refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: qk.dashboard(date), queryFn: () => api.reports.dashboard(date), refetchInterval: 60_000, refetchOnMount: 'always' });
   const d = q.data;
   const pipeline: OrderStatus[] = ['PLACED', 'CONFIRMED', 'PACKING', 'PACKED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'ARRIVED', 'DELIVERED', 'PARTIALLY_DELIVERED', 'CANCELLED'];
   const isAdmin = user?.role === 'ADMIN';

@@ -28,6 +28,7 @@ import {
   toOrderSummary,
   type Actor,
 } from '../services/orders';
+import { PLACED_ORDERS } from '../lib/orderFilters';
 import { renderInvoice } from '../services/invoice';
 
 /** Store operations: order board, packing, dispatch, counter sales, invoices. */
@@ -46,6 +47,7 @@ opsRouter.get('/orders', requirePermission('viewOrders'), async (req, res) => {
   const search = q(req, 'q');
   const where: Prisma.OrderWhereInput = {
     areaId,
+    AND: PLACED_ORDERS,
     ...(q(req, 'date') ? { slotDate: ymdToDate(parse(ymdSchema, q(req, 'date'))) } : {}),
     ...(q(req, 'slotId') ? { slotId: q(req, 'slotId') } : {}),
     ...(q(req, 'channel') ? { channel: q(req, 'channel') as Prisma.OrderWhereInput['channel'] } : {}),

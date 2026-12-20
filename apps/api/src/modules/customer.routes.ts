@@ -30,6 +30,7 @@ import {
   toOrderDetail,
   toOrderSummary,
 } from '../services/orders';
+import { PLACED_ORDERS } from '../lib/orderFilters';
 
 /** Everything a logged-in customer does: addresses, cart, checkout, orders. */
 export const customerRouter = Router();
@@ -158,7 +159,7 @@ customerRouter.post('/orders', async (req, res) => {
 
 customerRouter.get('/orders', async (req, res) => {
   const { skip, take, page, pageSize } = pageParams(req);
-  const where = { customerId: me(req).sub };
+  const where = { customerId: me(req).sub, ...PLACED_ORDERS };
   const [rows, total] = await Promise.all([
     prisma.order.findMany({ relationLoadStrategy: 'join', where, include: orderSummaryInclude, orderBy: { createdAt: 'desc' }, skip, take }),
     prisma.order.count({ where }),

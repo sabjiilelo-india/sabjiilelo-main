@@ -44,7 +44,7 @@ export default function OrderScreen() {
   const set = (o: OrderDetail) => qc.setQueryData(qk.myOrder(o.id), o);
 
   const rate = useMutation({ mutationFn: (s: number) => api.me.rate(id, s), onSuccess: (o) => (set(o), toast('Thanks for rating!')) });
-  const cancel = useMutation({ mutationFn: (reason: string) => api.me.cancel(id, reason), onSuccess: (o) => (set(o), toast('Order cancelled')), onError: (e) => toast((e as Error).message) });
+  const cancel = useMutation({ mutationFn: (reason: string) => api.me.cancel(id, reason), onSuccess: (o) => (set(o), qc.invalidateQueries({ queryKey: qk.myOrders }), toast('Order cancelled')), onError: (e) => toast((e as Error).message) });
   const reorder = useMutation({
     mutationFn: () => api.me.reorder(id),
     onSuccess: (r) => {

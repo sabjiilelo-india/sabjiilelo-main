@@ -489,6 +489,30 @@ describe('Sabjii Le Lo end to end', () => {
     await request(app).post(`/api/me/orders/${ctx.codOrder}/cancel`).set(as('customer')).send({ reason: 'Too late' }).expect(400);
   });
 
+  it('does not count an abandoned online payment as an order or a cancellation', async () => {
+    const dashboard = async () => (await request(app).get(`/api/reports/dashboard?date=${ctx.slotDate}`).set(as('admin')).expect(200)).body;
+    const myTotal = async () => (await request(app).get('/api/me/orders').set(as('customer')).expect(200)).body.total as number;
+    const before = await dashboard();
+    const totalBefore = await myTotal();
+
+    await request(app).put('/api/me/cart').set(as('customer')).send({ variantId: ctx.coconutV, qty: 2 }).expect(200);
+    const o = await request(app)
+      .post('/api/me/orders')
+      .set(as('customer'))
+      .send({ addressId: ctx.addressId, slotId: ctx.slotId, slotDate: ctx.slotDate, paymentMode: 'RAZORPAY' })
+      .expect(201);
+    await request(app).post(`/api/me/orders/${o.body.order.id}/cancel`).set(as('customer')).send({ reason: 'Payment not completed' }).expect(200);
+
+    const after = await dashboard();
+    expect(after.statusCounts.CANCELLED).toBe(before.statusCounts.CANCELLED);
+    expect(after.ordersCount).toBe(before.ordersCount);
+    expect(await myTotal()).toBe(totalBefore);
+    const board = await request(app).get(`/api/ops/orders?date=${ctx.slotDate}&status=CANCELLED`).set(as('manager')).expect(200);
+    expect(board.body.data.map((x: { id: string }) => x.id)).not.toContain(o.body.order.id);
+    // Real cancellations (cash orders cancelled earlier) are still counted.
+    expect(board.body.total).toBe(after.statusCounts.CANCELLED);
+  });
+
   it('reports and dashboard add up', async () => {
     const sales = await request(app).get(`/api/reports/sales?from=2020-01-01&to=2099-12-31`).set(as('accountant')).expect(200);
     expect(sales.body.totals.orders).toBeGreaterThanOrEqual(3);

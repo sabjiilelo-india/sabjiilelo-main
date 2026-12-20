@@ -14,6 +14,7 @@ import {
 } from '@sabjiilelo/shared';
 import { prisma, type Tx } from '../lib/prisma';
 import { badRequest } from '../lib/errors';
+import { PLACED_ORDERS } from '../lib/orderFilters';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const expiryFromNow = () => new Date(Date.now() + COIN_EXPIRY_DAYS * DAY_MS);
@@ -90,7 +91,7 @@ export async function coinSummary(userId: string): Promise<CoinSummary> {
     prisma.coinTxn.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50, include: { order: { select: { orderNo: true } } } }),
     deliveredOrderCount(userId),
     prisma.user.count({ where: { referredById: userId } }),
-    prisma.order.count({ where: { customerId: userId } }),
+    prisma.order.count({ where: { customerId: userId, ...PLACED_ORDERS } }),
   ]);
   const code = await ensureReferralCode(userId, user.referralCode);
 
@@ -163,7 +164,7 @@ export async function applyReferral(userId: string, rawCode: string): Promise<vo
   if (!code) throw badRequest('Enter a referral code');
   const [me, orders, referrer] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { referredById: true } }),
-    prisma.order.count({ where: { customerId: userId } }),
+    prisma.order.count({ where: { customerId: userId, ...PLACED_ORDERS } }),
     prisma.user.findUnique({ where: { referralCode: code }, select: { id: true } }),
   ]);
   if (me.referredById) throw badRequest('You have already used a referral code');

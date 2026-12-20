@@ -15,6 +15,7 @@ import {
 import { prisma } from '../lib/prisma';
 import { parse, q } from '../lib/http';
 import { badRequest } from '../lib/errors';
+import { PLACED_ORDERS } from '../lib/orderFilters';
 import { authenticate, requirePermission, scopeArea } from '../middleware/auth';
 
 export const reportsRouter = Router();
@@ -104,7 +105,7 @@ reportsRouter.get('/orders.csv', requirePermission('reports'), async (req, res) 
   const areaId = scopeArea(req);
   const { from, to } = range(req);
   const orders = await prisma.order.findMany({
-    where: { areaId, slotDate: { gte: ymdToDate(from), lte: ymdToDate(to) }, status: { not: 'PAYMENT_PENDING' } },
+    where: { areaId, slotDate: { gte: ymdToDate(from), lte: ymdToDate(to) }, status: { not: 'PAYMENT_PENDING' }, AND: PLACED_ORDERS },
     include: { slot: { select: { label: true } }, refunds: { where: { status: 'PROCESSED' } }, rider: { select: { name: true } } },
     orderBy: [{ slotDate: 'asc' }, { orderNo: 'asc' }],
   });
@@ -189,7 +190,7 @@ reportsRouter.get('/dashboard', requirePermission('viewOrders'), async (req, res
 
   const [orders, slots, stock, items, pendingRefunds, openIssues, onlineRiders, rating, placed, next, week, team, pendingPos, cash] = await Promise.all([
     prisma.order.findMany({
-      where: { areaId, slotDate: d, status: { not: 'PAYMENT_PENDING' } },
+      where: { areaId, slotDate: d, status: { not: 'PAYMENT_PENDING' }, AND: PLACED_ORDERS },
       select: { status: true, slotId: true, finalPayablePaise: true, channel: true },
     }),
     prisma.deliverySlot.findMany({ where: { areaId }, orderBy: { sort: 'asc' } }),

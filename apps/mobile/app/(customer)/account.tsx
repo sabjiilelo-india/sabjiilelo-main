@@ -19,7 +19,7 @@ export default function Account() {
   const logout = useConfirmLogout();
   const { balance, streak, streakLit } = useCoins();
   const orders = useQuery({ queryKey: [...qk.myOrders, 1], queryFn: () => api.me.orders(1) });
-  const unread = useQuery({ queryKey: qk.notifications, queryFn: () => api.notifications.list() });
+  const unread = useQuery({ queryKey: qk.notifications, queryFn: () => api.notifications.list(), refetchInterval: 60_000 });
   const since = user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '–';
 
   return (

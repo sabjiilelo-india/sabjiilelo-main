@@ -3,8 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { LocateResult } from '@sabjiilelo/shared';
-import { api } from '../lib/api';
-import { GeoError, locateMe } from '../lib/geo';
+import { GeoError, getPosition, lookupLocation } from '../lib/geo';
 import { setPickedLocation } from '../lib/pickedLocation';
 import { useShop } from '../lib/shop';
 import { MapPicker } from '../components/MapPicker';
@@ -40,8 +39,8 @@ export default function MapPick() {
     const given = lat && lng ? { lat: Number(lat), lng: Number(lng) } : null;
     if (given && Number.isFinite(given.lat) && Number.isFinite(given.lng)) return setStart(given);
     if (coords) return setStart(coords);
-    locateMe()
-      .then((r) => setStart({ lat: r.lat, lng: r.lng }))
+    getPosition()
+      .then(setStart)
       .catch(() => setStart(FALLBACK));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -52,7 +51,7 @@ export default function MapPick() {
     setLooking(true);
     const t = setTimeout(async () => {
       try {
-        const r = await api.catalog.locate(pin.lat, pin.lng);
+        const r = await lookupLocation(pin.lat, pin.lng);
         if (id !== seq.current) return;
         setResult(r);
         setError(null);
@@ -70,8 +69,7 @@ export default function MapPick() {
   async function recentre() {
     setLocating(true);
     try {
-      const r = await locateMe();
-      setStart({ lat: r.lat, lng: r.lng });
+      setStart(await getPosition());
       setMapKey((k) => k + 1); // remount the map at the new position
     } catch (e) {
       toast.error(e instanceof GeoError ? e.message : 'Could not get your location');

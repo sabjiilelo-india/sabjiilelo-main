@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LocateFixed, Loader2 } from 'lucide-react';
 import { mapPickerHtml, parseMapMessage, type LocateResult } from '@sabjiilelo/shared';
 import { api } from '../lib/api';
-import { GeoError, locateMe } from '../lib/geo';
+import { GeoError, getPosition } from '../lib/geo';
 import { Button } from './ui';
 import { toast } from './toast';
 
@@ -39,8 +39,8 @@ export function MapPickerPanel({
   // Starting point: given position, else the browser's GPS, else a default city centre.
   useEffect(() => {
     if (start) return;
-    locateMe()
-      .then((r) => setStart({ lat: r.lat, lng: r.lng }))
+    getPosition()
+      .then(setStart)
       .catch(() => setStart(FALLBACK));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,8 +82,7 @@ export function MapPickerPanel({
   async function recentre() {
     setLocating(true);
     try {
-      const r = await locateMe();
-      setStart({ lat: r.lat, lng: r.lng });
+      setStart(await getPosition());
       setMapKey((k) => k + 1);
     } catch (e) {
       toast.error(e instanceof GeoError ? e.message : 'Could not get your location');

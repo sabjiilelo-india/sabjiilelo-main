@@ -515,25 +515,20 @@ export function NotificationsPage() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: [...qk.notifications, page], queryFn: () => api.notifications.list(page) });
-  const read = useMutation({
-    mutationFn: () => api.notifications.markRead(),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.notifications });
-      toast.success('All caught up');
-    },
-  });
+  const q = useQuery({ queryKey: [...qk.notifications, page], queryFn: () => api.notifications.list(page), refetchOnMount: 'always' });
+  const unread = q.data?.unread ?? 0;
+  // Opening the list counts as seeing it: clear the badge now; the new ones stay highlighted until the next load.
+  useEffect(() => {
+    if (!unread) return;
+    api.notifications
+      .markRead()
+      .then(() => qc.setQueriesData<{ unread: number }>({ queryKey: qk.notifications }, (old) => old && { ...old, unread: 0 }))
+      .catch(() => undefined);
+  }, [unread, qc]);
   if (q.isLoading) return <PageLoader />;
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl">Notifications</h1>
-        {!!q.data?.unread && (
-          <Button size="sm" variant="secondary" onClick={() => read.mutate()}>
-            Mark all read
-          </Button>
-        )}
-      </div>
+      <h1 className="mb-4 text-xl">Notifications</h1>
       {!q.data?.data.length ? (
         <EmptyState icon="/icons/heart.webp" title="All caught up" text="Order updates and offers will appear here." />
       ) : (
